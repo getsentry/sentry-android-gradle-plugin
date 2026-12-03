@@ -10,6 +10,39 @@
 
 ### Dependencies
 
+- Bump ComposablePreviewScanner from v0.10.1 to v0.11.0 ([#1523](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1523))
+  - [changelog](https://github.com/sergio-sastre/ComposablePreviewScanner/blob/master/CHANGELOG.md#0110)
+  - [diff](https://github.com/sergio-sastre/ComposablePreviewScanner/compare/0.10.1...0.11.0)
+- Bump Android SDK from v8.66.0 to v8.67.0 ([#1526](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1526))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8670)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.66.0...8.67.0)
+
+## 6.28.0
+
+### Fixes
+
+- Instrument classes when Gradle reuses the configuration cache ([#1513](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1513))
+  - The resolved Sentry versions now reach the bytecode transform as a declared input instead of a build service mutated from `afterResolve`, which never ran on a build that reused the configuration cache. The versions also key the build cache, so an uninstrumented entry can no longer be served to later builds.
+- Fix auto-install using another project's Sentry version or enabled flag in multi-project builds ([#1352](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1352))
+  - All auto-install rules are now registered once a project's dependencies are known, so they run after component metadata rules declared in build scripts. Previously only the Spring rules were registered that late.
+
+### Dependencies
+
+- Bump Android SDK from v8.64.0 to v8.66.0 ([#1507](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1507), [#1511](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1511))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8660)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.66.0)
+- Bump ComposablePreviewScanner from v0.10.0 to v0.10.1 ([#1510](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1510))
+  - [changelog](https://github.com/sergio-sastre/ComposablePreviewScanner/blob/master/CHANGELOG.md#0101)
+  - [diff](https://github.com/sergio-sastre/ComposablePreviewScanner/compare/0.10.0...0.10.1)
+
+## 6.27.0
+
+### Features
+
+- Add experimental `sentry.snapshots.previews.testClassCount` option to split the generated Compose preview snapshot tests across several test classes, so that Gradle can run them in parallel forks ([#1496](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1496))
+
+### Dependencies
+
 - Bump Android SDK from v8.63.0 to v8.64.0 ([#1504](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1504))
   - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8640)
   - [diff](https://github.com/getsentry/sentry-java/compare/8.63.0...8.64.0)
