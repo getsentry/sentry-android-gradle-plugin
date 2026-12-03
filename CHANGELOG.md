@@ -7,6 +7,9 @@
 - Bump ComposablePreviewScanner from v0.10.1 to v0.11.0 ([#1523](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1523))
   - [changelog](https://github.com/sergio-sastre/ComposablePreviewScanner/blob/master/CHANGELOG.md#0110)
   - [diff](https://github.com/sergio-sastre/ComposablePreviewScanner/compare/0.10.1...0.11.0)
+- Bump Android SDK from v8.66.0 to v8.67.0 ([#1526](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1526))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8670)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.66.0...8.67.0)
 
 ## 6.28.0
 
