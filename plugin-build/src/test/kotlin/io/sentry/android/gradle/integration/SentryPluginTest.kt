@@ -815,12 +815,26 @@ class SentryPluginTest :
   fun `does not apply webview instrumentation when the SDK has no adapter for it`() {
     applyTracingInstrumentation(
       features = setOf(InstrumentationFeature.WEBVIEW),
-      sdkVersion = "8.64.0",
+      sdkVersion = "8.66.0",
     )
     val build = runner.appendArguments(":app:assembleDebug", "--info").build()
 
     assertTrue {
       "[sentry] Instrumentable: ChainedInstrumentable(instrumentables=)" in build.output
+    }
+  }
+
+  @Test
+  fun `applies webview instrumentation when the SDK has the adapter`() {
+    applyTracingInstrumentation(
+      features = setOf(InstrumentationFeature.WEBVIEW),
+      sdkVersion = "8.67.0",
+    )
+    val build = runner.appendArguments(":app:assembleDebug", "--info").build()
+
+    assertTrue {
+      "[sentry] Instrumentable: ChainedInstrumentable(instrumentables=WebViewLoadUrl)" in
+        build.output
     }
   }
 

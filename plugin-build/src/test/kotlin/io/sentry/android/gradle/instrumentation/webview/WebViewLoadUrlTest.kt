@@ -64,7 +64,9 @@ class WebViewLoadUrlTest {
   fun `replaces loadUrl on a WebView subclass`() {
     val call = Call(Opcodes.INVOKEVIRTUAL, MY_WEB_VIEW, "loadUrl", LOAD_URL)
 
-    assertThat(instrument(call, webViewSubclass).single().owner).isEqualTo(ADAPTER)
+    // The adapter takes a WebView, so the descriptor must use WebView, not the subclass.
+    assertThat(instrument(call, webViewSubclass).single())
+      .isEqualTo(Call(Opcodes.INVOKESTATIC, ADAPTER, "loadUrl", "(L$WEB_VIEW;Ljava/lang/String;)V"))
   }
 
   @Test
