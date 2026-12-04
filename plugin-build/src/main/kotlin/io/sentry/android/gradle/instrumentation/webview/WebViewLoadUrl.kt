@@ -17,10 +17,6 @@ import org.objectweb.asm.Opcodes
  */
 class WebViewLoadUrl : ClassInstrumentable {
 
-  companion object {
-    private const val VISITOR_NAME = "WebViewLoadUrl"
-  }
-
   override fun getVisitor(
     instrumentableContext: ClassContext,
     apiVersion: Int,
@@ -30,7 +26,7 @@ class WebViewLoadUrl : ClassInstrumentable {
     CommonClassVisitor(
       apiVersion,
       originalVisitor,
-      VISITOR_NAME,
+      instrumentableContext.currentClassData.className.substringAfterLast('.'),
       listOf(WebViewLoadUrlMethodInstrumentable(instrumentableContext)),
       parameters,
     )
