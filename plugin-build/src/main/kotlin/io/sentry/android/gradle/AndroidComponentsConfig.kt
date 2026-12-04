@@ -11,7 +11,6 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.ApplicationVariant
 import com.android.build.api.variant.HostTestBuilder.Companion.UNIT_TEST_TYPE
 import com.android.build.api.variant.Variant
-import com.android.build.gradle.internal.utils.setDisallowChanges
 import io.sentry.BuildConfig
 import io.sentry.android.gradle.SentryPropertiesFileProvider.getPropertiesFilePath
 import io.sentry.android.gradle.SentryTasksProvider.capitalized
@@ -225,17 +224,22 @@ fun ApplicationAndroidComponentsExtension.configure(
           extension.tracingInstrumentation.excludes,
         ) { params ->
           if (extension.tracingInstrumentation.forceInstrumentDependencies.get()) {
-            params.invalidate.setDisallowChanges(System.currentTimeMillis())
+            params.invalidate.set(System.currentTimeMillis())
+            params.invalidate.disallowChanges()
           }
-          params.debug.setDisallowChanges(extension.tracingInstrumentation.debug.get())
-          params.logcatMinLevel.setDisallowChanges(extension.tracingInstrumentation.logcat.minLevel)
+          params.debug.set(extension.tracingInstrumentation.debug.get())
+          params.debug.disallowChanges()
+          params.logcatMinLevel.set(extension.tracingInstrumentation.logcat.minLevel)
+          params.logcatMinLevel.disallowChanges()
 
-          params.moduleVersions.setDisallowChanges(tracingModuleVersions)
-          params.features.setDisallowChanges(extension.tracingInstrumentation.features)
-          params.logcatEnabled.setDisallowChanges(extension.tracingInstrumentation.logcat.enabled)
-          params.appStartEnabled.setDisallowChanges(
-            extension.tracingInstrumentation.appStart.enabled
-          )
+          params.moduleVersions.set(tracingModuleVersions)
+          params.moduleVersions.disallowChanges()
+          params.features.set(extension.tracingInstrumentation.features)
+          params.features.disallowChanges()
+          params.logcatEnabled.set(extension.tracingInstrumentation.logcat.enabled)
+          params.logcatEnabled.disallowChanges()
+          params.appStartEnabled.set(extension.tracingInstrumentation.appStart.enabled)
+          params.appStartEnabled.disallowChanges()
           params.webViewEnabled.set(extension.tracingInstrumentation.webView.enabled)
           params.webViewEnabled.disallowChanges()
           params.tmpDir.set(
