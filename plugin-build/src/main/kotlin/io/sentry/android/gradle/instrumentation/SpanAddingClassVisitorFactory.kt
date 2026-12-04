@@ -71,6 +71,8 @@ abstract class SpanAddingClassVisitorFactory :
     @get:Input val logcatEnabled: Property<Boolean>
 
     @get:Input val appStartEnabled: Property<Boolean>
+
+    @get:Input val webViewEnabled: Property<Boolean>
   }
 
   private val instrumentable: ClassInstrumentable
@@ -88,6 +90,7 @@ abstract class SpanAddingClassVisitorFactory :
           params.features.get(),
           params.logcatEnabled.get(),
           params.appStartEnabled.get(),
+          params.webViewEnabled.get(),
         )
 
       val androidXSqliteFrameWorkVersion = versions[ExternalModules.ANDROIDX_SQLITE_FRAMEWORK]

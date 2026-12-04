@@ -14,12 +14,14 @@ class EnabledInstrumentationsTest {
     versions: Map<String, String> = emptyMap(),
     logcatEnabled: Boolean = true,
     appStartEnabled: Boolean = false,
+    webViewEnabled: Boolean = false,
   ) =
     EnabledInstrumentations(
       SentryModuleVersions(versions),
       features,
       logcatEnabled,
       appStartEnabled,
+      webViewEnabled,
     )
 
   private fun sqlite(version: SemVer) = mapOf(SENTRY_ANDROID_SQLITE to version.toString())
@@ -169,9 +171,9 @@ class EnabledInstrumentationsTest {
   fun `webView is off on 8_66_0, the last SDK without SentryWebViewTracingAdapter`() {
     val enabled =
       sut(
-        features = setOf(InstrumentationFeature.WEBVIEW),
         versions = mapOf(SENTRY_ANDROID_CORE to "8.66.0"),
         logcatEnabled = false,
+        webViewEnabled = true,
       )
 
     assertThat(enabled.webView).isFalse()
@@ -182,9 +184,9 @@ class EnabledInstrumentationsTest {
   fun `webView is on from 8_67_0, the first SDK with SentryWebViewTracingAdapter`() {
     val enabled =
       sut(
-        features = setOf(InstrumentationFeature.WEBVIEW),
         versions = mapOf(SENTRY_ANDROID_CORE to "8.67.0"),
         logcatEnabled = false,
+        webViewEnabled = true,
       )
 
     assertThat(enabled.webView).isTrue()
@@ -192,8 +194,8 @@ class EnabledInstrumentationsTest {
   }
 
   @Test
-  fun `webView is off when WEBVIEW is not in the features`() {
-    val enabled = sut(versions = mapOf(SENTRY_ANDROID_CORE to "8.67.0"))
+  fun `webView is off when webViewEnabled is false`() {
+    val enabled = sut(versions = mapOf(SENTRY_ANDROID_CORE to "8.67.0"), webViewEnabled = false)
 
     assertThat(enabled.webView).isFalse()
   }

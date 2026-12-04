@@ -813,10 +813,7 @@ class SentryPluginTest :
 
   @Test
   fun `does not apply webview instrumentation when the SDK has no adapter for it`() {
-    applyTracingInstrumentation(
-      features = setOf(InstrumentationFeature.WEBVIEW),
-      sdkVersion = "8.66.0",
-    )
+    applyTracingInstrumentation(webView = true, sdkVersion = "8.66.0")
     val build = runner.appendArguments(":app:assembleDebug", "--info").build()
 
     assertTrue {
@@ -826,15 +823,22 @@ class SentryPluginTest :
 
   @Test
   fun `applies webview instrumentation when the SDK has the adapter`() {
-    applyTracingInstrumentation(
-      features = setOf(InstrumentationFeature.WEBVIEW),
-      sdkVersion = "8.67.0",
-    )
+    applyTracingInstrumentation(webView = true, sdkVersion = "8.67.0")
     val build = runner.appendArguments(":app:assembleDebug", "--info").build()
 
     assertTrue {
       "[sentry] Instrumentable: ChainedInstrumentable(instrumentables=WebViewLoadUrl)" in
         build.output
+    }
+  }
+
+  @Test
+  fun `does not apply webview instrumentation when disabled`() {
+    applyTracingInstrumentation(webView = false, sdkVersion = "8.67.0")
+    val build = runner.appendArguments(":app:assembleDebug", "--info").build()
+
+    assertTrue {
+      "[sentry] Instrumentable: ChainedInstrumentable(instrumentables=)" in build.output
     }
   }
 
@@ -1357,6 +1361,7 @@ class SentryPluginTest :
     features: Set<InstrumentationFeature> = emptySet(),
     logcat: Boolean = false,
     appStart: Boolean = false,
+    webView: Boolean = false,
     dependencies: Set<String> = emptySet(),
     debug: Boolean = false,
     excludes: Set<String> = emptySet(),
@@ -1387,6 +1392,9 @@ class SentryPluginTest :
                     }
                     logcat {
                         enabled = $logcat
+                    }
+                    webView {
+                        enabled = $webView
                     }
                     excludes = ["${excludes.joinToString()}"]
                   }

@@ -412,7 +412,7 @@ class SentryPluginConfigurationCacheTest :
 
     val integrationsFirst = verifyIntegrationList(testProjectDir.root, "debug", signed = false)
     assertEquals(
-      listOf("AppStartInstrumentation", "LogcatInstrumentation"),
+      listOf("AppStartInstrumentation", "LogcatInstrumentation", "WebViewInstrumentation"),
       integrationsFirst.sorted(),
     )
 
@@ -426,7 +426,7 @@ class SentryPluginConfigurationCacheTest :
 
     val integrationsSecond = verifyIntegrationList(testProjectDir.root, "debug", signed = false)
     assertEquals(
-      listOf("AppStartInstrumentation", "LogcatInstrumentation"),
+      listOf("AppStartInstrumentation", "LogcatInstrumentation", "WebViewInstrumentation"),
       integrationsSecond.sorted(),
     )
   }

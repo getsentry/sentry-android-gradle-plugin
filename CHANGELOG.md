@@ -4,7 +4,8 @@
 
 ### Features
 
-- Add the opt-in `WEBVIEW` instrumentation feature, which connects the app's trace with web content in a `WebView` on every `loadUrl` call ([#1505](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1505))
+- Add WebView tracing instrumentation, which connects the app's trace with web content in a `WebView` on every `loadUrl` call ([#1505](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1505))
+  - Enabled by default; disable it via `sentry.tracingInstrumentation.webView.enabled = false`.
   - Set the allowed hosts in the SDK options with `options.webViewTracing.allowedHosts`.
   - Requires Sentry Android SDK 8.67.0 or newer.
 

@@ -16,6 +16,7 @@ class EnabledInstrumentations(
   private val features: Set<InstrumentationFeature>,
   private val logcatEnabled: Boolean,
   private val appStartEnabled: Boolean,
+  private val webViewEnabled: Boolean,
 ) {
 
   val logcat: Boolean
@@ -63,7 +64,7 @@ class EnabledInstrumentations(
 
   val webView: Boolean
     get() =
-      InstrumentationFeature.WEBVIEW in features &&
+      webViewEnabled &&
         versions.isAtLeast(SentryModules.SENTRY_ANDROID_CORE, SentryVersions.VERSION_WEBVIEW)
 
   val okHttp: Boolean
@@ -96,6 +97,9 @@ class EnabledInstrumentations(
       if (appStart) {
         add("AppStartInstrumentation")
       }
+      if (webView) {
+        add("WebViewInstrumentation")
+      }
     }
 
   private fun InstrumentationFeature.isEnabled(): Boolean =
@@ -104,6 +108,5 @@ class EnabledInstrumentations(
       InstrumentationFeature.FILE_IO -> fileIO
       InstrumentationFeature.OKHTTP -> okHttp
       InstrumentationFeature.COMPOSE -> compose
-      InstrumentationFeature.WEBVIEW -> webView
     }
 }

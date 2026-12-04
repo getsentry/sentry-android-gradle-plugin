@@ -76,6 +76,7 @@ abstract class SentryGenerateIntegrationListTask : DefaultTask() {
       val features = extension.tracingInstrumentation.features
       val logcatEnabled = extension.tracingInstrumentation.logcat.enabled
       val appStartEnabled = extension.tracingInstrumentation.appStart.enabled
+      val webViewEnabled = extension.tracingInstrumentation.webView.enabled
       val sourceContextEnabled = extension.includeSourceContext
       val dexguardEnabled = extension.dexguardEnabled
 
@@ -92,6 +93,7 @@ abstract class SentryGenerateIntegrationListTask : DefaultTask() {
                     features.get(),
                     logcatEnabled.get(),
                     appStartEnabled.get(),
+                    webViewEnabled.get(),
                   )
                   .integrationNames
               )
