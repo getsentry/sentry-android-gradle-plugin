@@ -273,6 +273,7 @@ fun ApplicationAndroidComponentsExtension.configure(
           sentryTelemetryProvider,
           sentryOrg,
           sentryProject,
+          agpVersion,
         )
       }
     }
@@ -290,7 +291,14 @@ private fun Variant.configureTelemetry(
   val sentryTelemetryProvider = SentryTelemetryService.register(project)
   project.gradle.taskGraph.whenReady {
     sentryTelemetryProvider.get().start {
-      SentryTelemetryService.createParameters(project, variant, extension, sentryOrg, "Android")
+      SentryTelemetryService.createParameters(
+        project,
+        variant,
+        extension,
+        sentryOrg,
+        "Android",
+        agpVersion,
+      )
     }
     buildEvents.onOperationCompletion(sentryTelemetryProvider)
   }
@@ -560,8 +568,9 @@ fun Variant.configureUploadAppTasks(
   sentryTelemetryProvider: Provider<SentryTelemetryService>,
   sentryOrg: String?,
   sentryProject: String?,
+  agpVersion: SemVer,
 ): Pair<TaskProvider<SentryUploadAppArtifactTask>, TaskProvider<SentryUploadAppArtifactTask>> {
-  val variant = AndroidVariant74(this)
+  val variant = AndroidVariant74(this, agpVersion)
   val sentryProps = getPropertiesFilePath(project, variant)
   val buildVariant = variant.name
   val (uploadBundleTask, uploadApkTask) =

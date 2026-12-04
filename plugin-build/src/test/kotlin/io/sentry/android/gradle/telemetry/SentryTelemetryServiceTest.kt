@@ -1,18 +1,15 @@
 package io.sentry.android.gradle.telemetry
 
-import com.android.build.api.AndroidPluginVersion
-import com.android.build.api.variant.AndroidComponentsExtension
 import com.google.common.truth.Truth.assertThat
 import io.sentry.BuildConfig
 import io.sentry.android.gradle.extensions.SentryPluginExtension
+import io.sentry.android.gradle.util.SemVer
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.mock
 
 class SentryTelemetryServiceTest {
 
@@ -58,26 +55,25 @@ class SentryTelemetryServiceTest {
   }
 
   @Test
-  fun `createParameters populates AGP_VERSION tag from AndroidComponentsExtension`() {
+  fun `createParameters populates AGP_VERSION tag when agpVersion is provided`() {
     val project = ProjectBuilder.builder().withProjectDir(testProjectDir.root).build()
     val extension = project.extensions.create("sentry", SentryPluginExtension::class.java)
-    val androidComponents =
-      mock<AndroidComponentsExtension<*, *, *>> {
-        on { pluginVersion } doReturn AndroidPluginVersion(8, 11, 1)
-      }
-    project.extensions.add(
-      AndroidComponentsExtension::class.java,
-      "androidComponents",
-      androidComponents,
-    )
 
-    val params = SentryTelemetryService.createParameters(project, null, extension, null, "test")
+    val params =
+      SentryTelemetryService.createParameters(
+        project,
+        null,
+        extension,
+        null,
+        "test",
+        agpVersion = SemVer(8, 11, 1),
+      )
 
-    assertEquals("8.11.1", params.extraTags["AGP_VERSION"])
+    assertThat(params.extraTags["AGP_VERSION"]).isEqualTo("8.11.1")
   }
 
   @Test
-  fun `createParameters omits AGP_VERSION tag when AndroidComponentsExtension is absent`() {
+  fun `createParameters omits AGP_VERSION tag when agpVersion is null`() {
     val project = ProjectBuilder.builder().withProjectDir(testProjectDir.root).build()
     val extension = project.extensions.create("sentry", SentryPluginExtension::class.java)
 

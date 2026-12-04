@@ -30,10 +30,8 @@ internal fun Variant.toSentryVariant(agpVersion: SemVer): SentryVariant =
  * This class provides access to the `toListenTo` API, which was introduced in AGP 8.3. It allows
  * proper task wiring for artifacts without forcing their production.
  */
-data class AndroidVariant83(
-  private val variant: Variant,
-  private val delegate: SentryVariant = AndroidVariant74(variant),
-) : SentryVariant by delegate {
+data class AndroidVariant83(private val variant: Variant, private val delegate: SentryVariant) :
+  SentryVariant by delegate {
 
   override val isDebuggable: Boolean = variant.debuggable
 

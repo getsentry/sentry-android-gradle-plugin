@@ -27,7 +27,7 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.TaskProvider
 
-data class AndroidVariant74(private val variant: Variant, private val agpVersion: SemVer? = null) :
+data class AndroidVariant74(private val variant: Variant, private val agpVersion: SemVer) :
   SentryVariant {
   override val name: String = variant.name
   override val flavorName: String? = variant.flavorName
@@ -109,8 +109,8 @@ data class AndroidVariant74(private val variant: Variant, private val agpVersion
   }
 }
 
-private fun Variant.isApplicationOptimizationEnabled(agpVersion: SemVer?): Boolean {
-  if (agpVersion == null || agpVersion < AgpVersions.VERSION_9_3_0) {
+private fun Variant.isApplicationOptimizationEnabled(agpVersion: SemVer): Boolean {
+  if (agpVersion < AgpVersions.VERSION_9_3_0) {
     return false
   }
 

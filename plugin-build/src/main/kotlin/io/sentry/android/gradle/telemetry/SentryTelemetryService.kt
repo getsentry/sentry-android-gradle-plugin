@@ -3,7 +3,6 @@
 package io.sentry.android.gradle.telemetry
 
 import com.android.build.api.dsl.CommonExtension
-import com.android.build.api.variant.AndroidComponentsExtension
 import io.sentry.BuildConfig
 import io.sentry.IScopes
 import io.sentry.ISpan
@@ -19,11 +18,11 @@ import io.sentry.android.gradle.SentryPlugin.Companion.logger
 import io.sentry.android.gradle.SentryPropertiesFileProvider
 import io.sentry.android.gradle.defaultOrgProvider
 import io.sentry.android.gradle.extensions.SentryPluginExtension
+import io.sentry.android.gradle.util.SemVer
 import io.sentry.android.gradle.util.SentryCliException
 import io.sentry.android.gradle.util.error
 import io.sentry.android.gradle.util.getBuildServiceName
 import io.sentry.android.gradle.util.info
-import io.sentry.android.gradle.util.toSemVer
 import io.sentry.exception.ExceptionMechanismException
 import io.sentry.gradle.common.SentryVariant
 import io.sentry.protocol.Mechanism
@@ -260,8 +259,9 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
       extension: SentryPluginExtension,
       sentryOrg: String?,
       buildType: String,
+      agpVersion: SemVer? = null,
     ): SentryTelemetryServiceParams {
-      val tags = extraTagsFromExtension(project, extension)
+      val tags = extraTagsFromExtension(project, extension, agpVersion)
       val org = sentryOrg ?: extension.org.orNull
 
       return SentryTelemetryServiceParams(
@@ -302,6 +302,7 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
     private fun extraTagsFromExtension(
       project: Project,
       extension: SentryPluginExtension,
+      agpVersion: SemVer? = null,
     ): Map<String, String> {
       val tags = mutableMapOf<String, String>()
 
@@ -358,14 +359,11 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
           )
           android.defaultConfig.minSdk?.let { tags.put("minSdk", it.toString()) }
         }
-        val androidComponents =
-          project.extensions.findByType(AndroidComponentsExtension::class.java)
-        if (androidComponents != null) {
-          tags.put("AGP_VERSION", androidComponents.pluginVersion.toSemVer().toString())
-        }
       } catch (_: Throwable) {
         // Android extensions may not be available (e.g. JVM plugin)
       }
+
+      agpVersion?.let { tags.put("AGP_VERSION", it.toString()) }
 
       return tags
     }
