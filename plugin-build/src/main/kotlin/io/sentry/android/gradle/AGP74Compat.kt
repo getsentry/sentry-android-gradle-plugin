@@ -15,6 +15,7 @@ import io.sentry.android.gradle.SentryTasksProvider.getComposeMappingMergeTask
 import io.sentry.android.gradle.SentryTasksProvider.getMinifyTask
 import io.sentry.android.gradle.tasks.SentryGenerateProguardUuidTask
 import io.sentry.android.gradle.util.AgpVersions
+import io.sentry.android.gradle.util.SemVer
 import io.sentry.gradle.common.SentryVariant
 import io.sentry.gradle.common.filterBuildConfig
 import org.gradle.api.Project
@@ -26,14 +27,15 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.TaskProvider
 
-data class AndroidVariant74(private val variant: Variant) : SentryVariant {
+data class AndroidVariant74(private val variant: Variant, private val agpVersion: SemVer? = null) :
+  SentryVariant {
   override val name: String = variant.name
   override val flavorName: String? = variant.flavorName
   override val buildTypeName: String? = variant.buildType
   override val productFlavors: List<String> = variant.productFlavors.map { it.second }
   override val isMinifyEnabled: Boolean =
     (variant as? CanMinifyCode)?.isMinifyEnabled == true ||
-      variant.isApplicationOptimizationEnabled()
+      variant.isApplicationOptimizationEnabled(agpVersion)
 
   // TODO: replace this eventually (when targeting AGP 8.3.0) with
   // https://cs.android.com/android-studio/platform/tools/base/+/mirror-goog-studio-main:build-system/gradle-api/src/main/java/com/android/build/api/variant/Component.kt;l=103-104;bpv=1
@@ -107,8 +109,8 @@ data class AndroidVariant74(private val variant: Variant) : SentryVariant {
   }
 }
 
-private fun Variant.isApplicationOptimizationEnabled(): Boolean {
-  if (!AgpVersions.isAGP93) {
+private fun Variant.isApplicationOptimizationEnabled(agpVersion: SemVer?): Boolean {
+  if (agpVersion == null || agpVersion < AgpVersions.VERSION_9_3_0) {
     return false
   }
 

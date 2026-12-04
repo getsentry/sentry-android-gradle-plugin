@@ -39,11 +39,13 @@ import io.sentry.android.gradle.tasks.optimization.GenerateSentryBuildTimeOption
 import io.sentry.android.gradle.telemetry.SentryTelemetryService
 import io.sentry.android.gradle.util.AgpVersions
 import io.sentry.android.gradle.util.GroovyCompat
+import io.sentry.android.gradle.util.SemVer
 import io.sentry.android.gradle.util.SentryModules
 import io.sentry.android.gradle.util.SentryPluginUtils.isMinificationEnabled
 import io.sentry.android.gradle.util.SentryPluginUtils.isVariantAllowed
 import io.sentry.android.gradle.util.collectModules
 import io.sentry.android.gradle.util.hookWithAssembleTasks
+import io.sentry.android.gradle.util.toSemVer
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.provider.Provider
@@ -60,6 +62,7 @@ fun ApplicationAndroidComponentsExtension.configure(
   sentryOrg: String?,
   sentryProject: String?,
 ) {
+  val agpVersion = pluginVersion.toSemVer()
   onVariants { variant ->
     // Validate distribution configuration for this variant
     val updateSdkVariants = extension.distribution.updateSdkVariants.get()
@@ -79,18 +82,18 @@ fun ApplicationAndroidComponentsExtension.configure(
     }
 
     if (extension.snapshots.enabled.get()) {
-      variant.configureSnapshotsTasks(project, extension, sentryOrg, sentryProject)
+      variant.configureSnapshotsTasks(project, extension, sentryOrg, sentryProject, agpVersion)
     }
 
     if (isVariantAllowed(extension, variant.name, variant.flavorName, variant.buildType)) {
       val paths = OutputPaths(project, variant.name)
       val sentryTelemetryProvider =
-        variant.configureTelemetry(project, extension, sentryOrg, buildEvents)
+        variant.configureTelemetry(project, extension, sentryOrg, buildEvents, agpVersion)
 
       variant.configureDependenciesTask(project, extension, sentryTelemetryProvider)
 
       // TODO: do this only once, and all other tasks should be SentryVariant.configureSomething
-      val sentryVariant = variant.toSentryVariant()
+      val sentryVariant = variant.toSentryVariant(agpVersion)
 
       val additionalSourcesProvider =
         project.provider {
@@ -110,6 +113,7 @@ fun ApplicationAndroidComponentsExtension.configure(
           sourceFiles,
           sentryOrg,
           sentryProject,
+          agpVersion,
         )
       sourceContextTasks?.let { tasksGeneratingProperties.add(it.generateBundleIdTask) }
 
@@ -121,6 +125,7 @@ fun ApplicationAndroidComponentsExtension.configure(
           paths,
           sentryOrg,
           sentryProject,
+          agpVersion,
         )
       generateProguardUuidTask?.let { tasksGeneratingProperties.add(it) }
 
@@ -132,6 +137,7 @@ fun ApplicationAndroidComponentsExtension.configure(
           paths,
           sentryOrg,
           sentryProject,
+          agpVersion,
         )
       generateDistributionPropertiesTask?.let { tasksGeneratingProperties.add(it) }
 
@@ -278,8 +284,9 @@ private fun Variant.configureTelemetry(
   extension: SentryPluginExtension,
   sentryOrg: String?,
   buildEvents: BuildEventListenerRegistryInternal,
+  agpVersion: SemVer,
 ): Provider<SentryTelemetryService> {
-  val variant = toSentryVariant()
+  val variant = toSentryVariant(agpVersion)
   val sentryTelemetryProvider = SentryTelemetryService.register(project)
   project.gradle.taskGraph.whenReady {
     sentryTelemetryProvider.get().start {
@@ -298,10 +305,11 @@ private fun Variant.configureSourceBundleTasks(
   sourceFiles: Provider<out Collection<Directory>>?,
   sentryOrg: String?,
   sentryProject: String?,
+  agpVersion: SemVer,
 ): SourceContext.SourceContextTasks? {
   if (extension.includeSourceContext.get()) {
     val taskSuffix = name.capitalized
-    val variant = toSentryVariant()
+    val variant = toSentryVariant(agpVersion)
 
     val sourceContextTasks =
       SourceContext.register(
@@ -353,8 +361,9 @@ private fun ApplicationVariant.configureProguardMappingsTasks(
   paths: OutputPaths,
   sentryOrg: String?,
   sentryProject: String?,
+  agpVersion: SemVer,
 ): TaskProvider<SentryGenerateProguardUuidTask>? {
-  val variant = toSentryVariant()
+  val variant = toSentryVariant(agpVersion)
   val sentryProps = getPropertiesFilePath(project, variant)
   val dexguardEnabled = extension.dexguardEnabled.get()
   val isMinifyEnabled = isMinificationEnabled(project, variant, dexguardEnabled)
@@ -410,12 +419,13 @@ private fun ApplicationVariant.configureDistributionPropertiesTask(
   paths: OutputPaths,
   sentryOrg: String?,
   sentryProject: String?,
+  agpVersion: SemVer,
 ): TaskProvider<GenerateDistributionPropertiesTask>? {
   val variantName = name
   val updateSdkVariants = extension.distribution.updateSdkVariants.get()
 
   if (updateSdkVariants.contains(variantName)) {
-    val variant = toSentryVariant()
+    val variant = toSentryVariant(agpVersion)
     // Distribution uses a custom auto-install implementation instead of the standard
     // InstallStrategy approach (see AutoInstall.kt) because it requires variant-specific
     // installation based on extension.distribution.updateSdkVariants, whereas other integrations
@@ -452,12 +462,13 @@ private fun ApplicationVariant.configureSnapshotsTasks(
   extension: SentryPluginExtension,
   sentryOrg: String?,
   sentryProject: String?,
+  agpVersion: SemVer,
 ) {
-  check(AgpVersions.CURRENT >= AgpVersions.VERSION_8_0_0) {
+  check(agpVersion >= AgpVersions.VERSION_8_0_0) {
     "Sentry Snapshots require Android Gradle Plugin 8.0 or higher. " +
-      "Current version: ${AgpVersions.CURRENT}"
+      "Current version: $agpVersion"
   }
-  val variant = toSentryVariant()
+  val variant = toSentryVariant(agpVersion)
   val sentryProps = getPropertiesFilePath(project, variant)
   val taskSuffix = name.capitalized
 
@@ -499,7 +510,7 @@ private fun ApplicationVariant.configureSnapshotsTasks(
           paparazziMajorVersion,
         )
 
-      if (AgpVersions.isAGP90) {
+      if (agpVersion >= AgpVersions.VERSION_9_0_0) {
         hostTests[UNIT_TEST_TYPE]?.apply {
           sources.java?.addGeneratedSourceDirectory(
             generateTask,

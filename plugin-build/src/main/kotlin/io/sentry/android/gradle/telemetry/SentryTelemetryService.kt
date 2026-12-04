@@ -3,6 +3,7 @@
 package io.sentry.android.gradle.telemetry
 
 import com.android.build.api.dsl.CommonExtension
+import com.android.build.api.variant.AndroidComponentsExtension
 import io.sentry.BuildConfig
 import io.sentry.IScopes
 import io.sentry.ISpan
@@ -18,11 +19,11 @@ import io.sentry.android.gradle.SentryPlugin.Companion.logger
 import io.sentry.android.gradle.SentryPropertiesFileProvider
 import io.sentry.android.gradle.defaultOrgProvider
 import io.sentry.android.gradle.extensions.SentryPluginExtension
-import io.sentry.android.gradle.util.AgpVersions
 import io.sentry.android.gradle.util.SentryCliException
 import io.sentry.android.gradle.util.error
 import io.sentry.android.gradle.util.getBuildServiceName
 import io.sentry.android.gradle.util.info
+import io.sentry.android.gradle.util.toSemVer
 import io.sentry.exception.ExceptionMechanismException
 import io.sentry.gradle.common.SentryVariant
 import io.sentry.protocol.Mechanism
@@ -90,9 +91,6 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
 
             startParameters.extraTags.forEach { (key, value) -> options.setTag(key, value) }
 
-            try {
-              options.setTag("AGP_VERSION", AgpVersions.CURRENT.toString())
-            } catch (t: Throwable) {}
             kotlinPluginVersion()?.let { options.setTag("KGP_VERSION", it) }
           }
         }
@@ -359,6 +357,11 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
             android.compileOptions.isCoreLibraryDesugaringEnabled.toString(),
           )
           android.defaultConfig.minSdk?.let { tags.put("minSdk", it.toString()) }
+        }
+        val androidComponents =
+          project.extensions.findByType(AndroidComponentsExtension::class.java)
+        if (androidComponents != null) {
+          tags.put("AGP_VERSION", androidComponents.pluginVersion.toSemVer().toString())
         }
       } catch (_: Throwable) {
         // Android extensions may not be available (e.g. JVM plugin)
