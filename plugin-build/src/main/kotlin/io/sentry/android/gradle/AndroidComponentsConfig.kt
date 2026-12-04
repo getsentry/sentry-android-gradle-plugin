@@ -240,6 +240,8 @@ fun ApplicationAndroidComponentsExtension.configure(
           params.logcatEnabled.disallowChanges()
           params.appStartEnabled.set(extension.tracingInstrumentation.appStart.enabled)
           params.appStartEnabled.disallowChanges()
+          params.webViewEnabled.set(extension.tracingInstrumentation.webView.enabled)
+          params.webViewEnabled.disallowChanges()
           params.tmpDir.set(
             project.layout.buildDirectory.dir("sentry-logs/instrumentation/${variant.name}")
           )
