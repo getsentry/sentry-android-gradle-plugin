@@ -1,0 +1,49 @@
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.ScopedArtifacts
+import io.sentry.android.gradle.extensions.InstrumentationFeature
+import org.gradle.api.attributes.java.TargetJvmEnvironment
+
+def versionUnderTest = providers.gradleProperty("okHttpVersion").get()
+
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp") {
+        version { strictly(versionUnderTest) }
+        // The request runs on the host JVM after AGP instruments the app's dependencies.
+        attributes {
+            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
+        }
+    }
+    implementation("com.squareup.okhttp3:mockwebserver:${versionUnderTest}") {
+        exclude group: "com.squareup.okhttp3", module: "okhttp"
+    }
+    implementation("io.sentry:sentry-okhttp:${providers.gradleProperty('sentrySdkVersion').get()}") {
+        exclude group: "com.squareup.okhttp3", module: "okhttp"
+    }
+}
+
+sentry {
+    tracingInstrumentation {
+        enabled = true
+        features = [InstrumentationFeature.OKHTTP]
+        forceInstrumentDependencies = true
+    }
+}
+
+// Run the request with the app's transformed classes, the same ones AGP hands to D8.
+abstract class OkHttpSmokeTestTask extends JavaExec {
+    @Classpath abstract ListProperty<RegularFile> getAppJars()
+    @Classpath abstract ListProperty<Directory> getAppDirectories()
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        def smoke = tasks.register("okHttpSmokeTest", OkHttpSmokeTestTask) {
+            classpath(appJars, appDirectories)
+            mainClass.set("org.junit.runner.JUnitCore")
+            args("com.example.OkHttpSmokeTest")
+        }
+        variant.artifacts.forScope(ScopedArtifacts.Scope.ALL).use(smoke).toGet(
+            ScopedArtifact.CLASSES.INSTANCE, { it.appJars }, { it.appDirectories })
+    }
+}
