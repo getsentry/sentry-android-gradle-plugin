@@ -2,10 +2,8 @@
 
 package io.sentry.android.gradle.instrumentation
 
+import com.android.build.api.instrumentation.ClassContext
 import com.android.build.api.instrumentation.ClassData
-import com.android.build.gradle.internal.instrumentation.ClassContextImpl
-import com.android.build.gradle.internal.instrumentation.ClassesDataCache
-import com.android.build.gradle.internal.instrumentation.ClassesHierarchyResolver
 
 data class MethodContext(
   val access: Int,
@@ -15,5 +13,9 @@ data class MethodContext(
   val exceptions: List<String>?,
 )
 
-fun ClassData.toClassContext() =
-  ClassContextImpl(this, ClassesHierarchyResolver.Builder(ClassesDataCache()).build())
+fun ClassData.toClassContext(): ClassContext =
+  object : ClassContext {
+    override val currentClassData: ClassData = this@toClassContext
+
+    override fun loadClassData(className: String): ClassData? = null
+  }
