@@ -11,10 +11,6 @@ import org.objectweb.asm.ClassVisitor
 
 class Logcat : ClassInstrumentable {
 
-  companion object {
-    private const val LOG_CLASSNAME = "Log"
-  }
-
   override fun getVisitor(
     instrumentableContext: ClassContext,
     apiVersion: Int,
@@ -25,7 +21,7 @@ class Logcat : ClassInstrumentable {
     return CommonClassVisitor(
       apiVersion,
       originalVisitor,
-      LOG_CLASSNAME,
+      instrumentableContext.currentClassData.className.substringAfterLast('.'),
       logcatMethodList,
       parameters,
     )

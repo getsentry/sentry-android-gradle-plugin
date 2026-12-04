@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Features
+
+- Add the opt-in `WEBVIEW` instrumentation feature, which connects the app's trace with web content in a `WebView` on every `loadUrl` call ([#1505](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1505))
+  - Set the allowed hosts in the SDK options with `options.webViewTracing.allowedHosts`.
+  - Requires Sentry Android SDK 8.67.0 or newer.
+
 ### Dependencies
 
 - Bump ComposablePreviewScanner from v0.10.1 to v0.11.0 ([#1523](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1523))

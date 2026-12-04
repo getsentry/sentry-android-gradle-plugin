@@ -23,6 +23,7 @@ import io.sentry.android.gradle.instrumentation.util.findClassReader
 import io.sentry.android.gradle.instrumentation.util.findClassWriter
 import io.sentry.android.gradle.instrumentation.util.isMinifiedClass
 import io.sentry.android.gradle.instrumentation.util.raiseComputeLimits
+import io.sentry.android.gradle.instrumentation.webview.WebViewLoadUrl
 import io.sentry.android.gradle.instrumentation.wrap.WrappingInstrumentable
 import io.sentry.android.gradle.util.ExternalModules
 import io.sentry.android.gradle.util.SentryModuleVersions
@@ -113,6 +114,7 @@ abstract class SpanAddingClassVisitorFactory :
             RemappingInstrumentable().takeIf { enabled.fileIO },
             ComposeNavigation().takeIf { enabled.compose },
             Logcat().takeIf { enabled.logcat },
+            WebViewLoadUrl().takeIf { enabled.webView },
             Application().takeIf { enabled.appStart },
             ContentProvider().takeIf { enabled.appStart },
           )

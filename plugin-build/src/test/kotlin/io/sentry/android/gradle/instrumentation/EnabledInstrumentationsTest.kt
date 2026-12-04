@@ -165,6 +165,39 @@ class EnabledInstrumentationsTest {
     assertThat(enabled.integrationNames).isEmpty()
   }
 
+  @Test
+  fun `webView is off on 8_66_0, the last SDK without SentryWebViewTracingAdapter`() {
+    val enabled =
+      sut(
+        features = setOf(InstrumentationFeature.WEBVIEW),
+        versions = mapOf(SENTRY_ANDROID_CORE to "8.66.0"),
+        logcatEnabled = false,
+      )
+
+    assertThat(enabled.webView).isFalse()
+    assertThat(enabled.integrationNames).isEmpty()
+  }
+
+  @Test
+  fun `webView is on from 8_67_0, the first SDK with SentryWebViewTracingAdapter`() {
+    val enabled =
+      sut(
+        features = setOf(InstrumentationFeature.WEBVIEW),
+        versions = mapOf(SENTRY_ANDROID_CORE to "8.67.0"),
+        logcatEnabled = false,
+      )
+
+    assertThat(enabled.webView).isTrue()
+    assertThat(enabled.integrationNames).containsExactly("WebViewInstrumentation")
+  }
+
+  @Test
+  fun `webView is off when WEBVIEW is not in the features`() {
+    val enabled = sut(versions = mapOf(SENTRY_ANDROID_CORE to "8.67.0"))
+
+    assertThat(enabled.webView).isFalse()
+  }
+
   companion object {
     private const val SENTRY_ANDROID_CORE = "io.sentry:sentry-android-core"
     private const val SENTRY_ANDROID_SQLITE = "io.sentry:sentry-android-sqlite"

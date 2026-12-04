@@ -61,6 +61,11 @@ class EnabledInstrumentations(
       InstrumentationFeature.COMPOSE in features &&
         versions.isAtLeast(SentryModules.SENTRY_ANDROID_COMPOSE, SentryVersions.VERSION_COMPOSE)
 
+  val webView: Boolean
+    get() =
+      InstrumentationFeature.WEBVIEW in features &&
+        versions.isAtLeast(SentryModules.SENTRY_ANDROID_CORE, SentryVersions.VERSION_WEBVIEW)
+
   val okHttp: Boolean
     get() =
       InstrumentationFeature.OKHTTP in features &&
@@ -99,5 +104,6 @@ class EnabledInstrumentations(
       InstrumentationFeature.FILE_IO -> fileIO
       InstrumentationFeature.OKHTTP -> okHttp
       InstrumentationFeature.COMPOSE -> compose
+      InstrumentationFeature.WEBVIEW -> webView
     }
 }
