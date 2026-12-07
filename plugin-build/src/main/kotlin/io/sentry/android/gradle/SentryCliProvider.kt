@@ -140,7 +140,7 @@ internal object SentryCliProvider {
         ?: throw GradleException("No checksum for Sentry CLI asset $asset")
     val url = "$baseUrl/${BuildConfig.CliVersion}/$asset"
     val dir = destination.parentFile
-    if (!dir.isDirectory && !dir.mkdirs()) {
+    if (!dir.mkdirs() && !dir.isDirectory) {
       throw GradleException("Could not create the Sentry CLI cache directory $dir")
     }
 
