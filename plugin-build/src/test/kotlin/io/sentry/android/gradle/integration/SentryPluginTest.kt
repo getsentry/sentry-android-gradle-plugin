@@ -1295,14 +1295,13 @@ class SentryPluginTest :
       `is`(true),
     )
 
-    // when a flutter project is detected
+    // when Flutter (<= 3.47) copies its assets with a Copy task
     appBuildFile.appendText(
       // language=Groovy
       """
-            tasks.register("copyFlutterAssetsDebug") {
-                doFirst {
-                    println("Hello World")
-                }
+            tasks.register("copyFlutterAssetsDebug", Copy) {
+                from(buildFile)
+                into(layout.buildDirectory.dir("flutter_assets"))
             }
             """
         .trimIndent()
@@ -1317,6 +1316,66 @@ class SentryPluginTest :
       build.task(":app:copyFlutterAssetsDebug")?.outcome,
       build.output,
     )
+  }
+
+  @Test
+  fun `copyFlutterAssets as an assets transform does not form a cycle`() {
+    assumeThat(
+      "Sentry only injects its properties as an assets transform on AGP >= 7.4.0",
+      SemVer.parse(androidGradlePluginVersion) >= AgpVersions.VERSION_7_4_0,
+      `is`(true),
+    )
+
+    // when Flutter (>= 3.50.1) adds its assets as a transform registered after ours
+    appBuildFile.appendText(
+      // language=Groovy
+      """
+            abstract class CopyFlutterAssetsTask extends DefaultTask {
+                @InputDirectory
+                abstract DirectoryProperty getMergedAssetsDir()
+
+                @OutputDirectory
+                abstract DirectoryProperty getDestinationDir()
+
+                @javax.inject.Inject
+                abstract FileSystemOperations getFs()
+
+                @TaskAction
+                void copy() {
+                    fs.sync {
+                        from(mergedAssetsDir)
+                        into(destinationDir)
+                    }
+                }
+            }
+
+            androidComponents {
+                onVariants(selector().all()) { variant ->
+                    def task = tasks.register("copyFlutterAssets${'$'}{variant.name.capitalize()}", CopyFlutterAssetsTask)
+                    variant.artifacts.use(task)
+                        .wiredWithDirectories({ it.mergedAssetsDir }, { it.destinationDir })
+                        .toTransform(com.android.build.api.artifact.SingleArtifact.ASSETS.INSTANCE)
+                }
+            }
+            """
+        .trimIndent()
+    )
+
+    // then the build succeeds, both transforms run, and our properties reach the APK through
+    // Flutter's transform
+    val build = runner.withArguments(":app:assembleRelease").build()
+
+    assertEquals(
+      TaskOutcome.SUCCESS,
+      build.task(":app:copyFlutterAssetsRelease")?.outcome,
+      build.output,
+    )
+    assertEquals(
+      TaskOutcome.SUCCESS,
+      build.task(":app:injectSentryDebugMetaPropertiesIntoAssetsRelease")?.outcome,
+      build.output,
+    )
+    verifyProguardUuid(testProjectDir.root)
   }
 
   private fun assertNoAnalyticsUnwrapWarning(build: BuildResult) {

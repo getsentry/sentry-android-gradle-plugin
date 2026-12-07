@@ -47,6 +47,7 @@ import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
+import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
 import org.gradle.internal.build.event.BuildEventListenerRegistryInternal
@@ -164,18 +165,17 @@ fun ApplicationAndroidComponentsExtension.configure(
         )
         .toTransform(SingleArtifact.ASSETS)
 
-      // flutter doesn't use the transform API
-      // and manually wires up task dependencies,
-      // which causes errors like this:
-      //      Task ':app:injectSentryDebugMetaPropertiesIntoAssetsDebug' uses this output of task
-      // ':app:copyFlutterAssetsDebug' without declaring an explicit or implicit dependency
-      // thus we have to manually add the task dependency
-      project.afterEvaluate {
-        // https://github.com/flutter/flutter/blob/6ce591f7ea3ba827d9340ce03f7d8e3a37ebb03a/packages/flutter_tools/gradle/src/main/groovy/flutter.groovy#L1295-L1298
-        project.tasks.findByName("copyFlutterAssets${variant.name.capitalized}")?.let {
-          flutterAssetsTask ->
-          injectAssetsTask.configure { injectTask -> injectTask.dependsOn(flutterAssetsTask) }
-        }
+      // Flutter 3.47 and older copy their assets into the merged assets with a Copy task, which
+      // Gradle rejects unless our transform depends on it:
+      // https://github.com/flutter/flutter/blob/4cf24164269a5ebf0c16a028a00727d0e77bbb05/packages/flutter_tools/gradle/src/main/kotlin/FlutterPlugin.kt#L746-L778
+      // Newer Flutter versions use their own task type and don't need the dependency. From 3.50.1,
+      // it forms a cycle when Sentry is applied first, because their task is a transform of the
+      // merged assets too.
+      val flutterAssetsTaskName = "copyFlutterAssets${variant.name.capitalized}"
+      injectAssetsTask.configure { injectTask ->
+        injectTask.dependsOn(
+          project.tasks.withType(Copy::class.java).matching { it.name == flutterAssetsTaskName }
+        )
       }
 
       val instrumentationConfig =

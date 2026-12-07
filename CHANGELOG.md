@@ -9,6 +9,11 @@
   - Trace propagation stays inactive until you configure allowed hosts in the SDK with `options.webViewTracing.allowedHosts`.
   - Requires Sentry Android SDK 8.67.0 or newer.
 
+### Fixes
+
+- Fix builds failing with `Circular dependency between the following tasks: :app:copyFlutterAssets<Variant>` and `:app:injectSentryDebugMetaPropertiesIntoAssets<Variant>` on Flutter 3.50.1 and newer ([#1534](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1534))
+  - On older Sentry plugin versions, be sure to apply the Sentry plugin after the Flutter plugin.
+
 ### Dependencies
 
 - Bump ComposablePreviewScanner from v0.10.1 to v0.11.0 ([#1523](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1523))
