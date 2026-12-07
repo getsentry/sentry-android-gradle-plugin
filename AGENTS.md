@@ -76,13 +76,16 @@ assertThat(actual).isEqualTo(expected)
 assertThat(list).containsExactly("a", "b").inOrder()
 ```
 
-## Local sentry-cli
+## Local Sentry CLI
 
-To test against a local `sentry-cli`, set `cli.executable` in the target project's
-`sentry.properties`:
+The plugin doesn't bundle the CLI: on first use it downloads the Sentry CLI v4 (`sentry`) binary
+for the build host, pinned with SHA-256 in `plugin-build/sentry-cli.properties`, into
+`<Gradle user home>/caches/sentry-cli/`. To test against a local build, set `cli.executable` in
+the target project's `sentry.properties`. It must be a v4 binary, and not named `sentry-cli`:
+v4 refuses to run under its v3 name.
 
 ```properties
-cli.executable=/path/to/your/local/sentry-cli
+cli.executable=/path/to/your/local/sentry
 ```
 
 ## Debugging the plugin

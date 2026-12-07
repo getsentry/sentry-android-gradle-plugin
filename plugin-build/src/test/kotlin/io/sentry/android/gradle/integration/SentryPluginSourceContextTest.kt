@@ -217,23 +217,21 @@ class SentryPluginSourceContextTest :
 
     val result = runner.appendArguments("app:assembleRelease").build()
 
-    assertTrue(result.output) { "\"--org\" \"sentry-sdks\"" in result.output }
-    assertTrue(result.output) { "\"--project\" \"sentry-android\"" in result.output }
     assertTrue(result.output) { "BUILD SUCCESSFUL" in result.output }
 
-    verifySourceBundleContents(testProjectDir.root, "files/_/_/com/example/Example.jvm", ktContents)
+    verifySourceBundleContents(testProjectDir.root, "files/_/com/example/Example.jvm", ktContents)
     verifySourceBundleContents(
       testProjectDir.root,
-      "files/_/_/com/example/TestJava.jvm",
+      "files/_/com/example/TestJava.jvm",
       javaContents,
     )
     verifySourceBundleContents(
       testProjectDir.root,
-      "files/_/_/io/other/TestCustom.jvm",
+      "files/_/io/other/TestCustom.jvm",
       customContents,
     )
     // do not bundle build config
-    verifySourceBundleContents(testProjectDir.root, "files/_/_/com/example/BuildConfig.jvm", "")
+    verifySourceBundleContents(testProjectDir.root, "files/_/com/example/BuildConfig.jvm", "")
   }
 
   @Test
@@ -291,9 +289,9 @@ class SentryPluginSourceContextTest :
     assertTrue(result.output) { "Configuration cache entry stored." in result.output }
     assertTrue(result.output) { "BUILD SUCCESSFUL" in result.output }
 
-    verifySourceBundleContents(testProjectDir.root, "files/_/_/com/example/Example.jvm", ktContents)
+    verifySourceBundleContents(testProjectDir.root, "files/_/com/example/Example.jvm", ktContents)
     // do not bundle build config
-    verifySourceBundleContents(testProjectDir.root, "files/_/_/com/example/BuildConfig.jvm", "")
+    verifySourceBundleContents(testProjectDir.root, "files/_/com/example/BuildConfig.jvm", "")
   }
 
   @Test
@@ -301,13 +299,10 @@ class SentryPluginSourceContextTest :
     val helperProject = ProjectBuilder.builder().build()
     fun dirProp(f: File): DirectoryProperty =
       helperProject.objects.directoryProperty().apply { set(f) }
+    val cliCacheDir = dirProp(File("build/sentry-cli"))
     val sentryCli =
-      SentryCliProvider.getSentryCliPath(
-        dirProp(File("")),
-        dirProp(File("build")),
-        dirProp(File("")),
-      )
-    SentryCliProvider.maybeExtractFromResources(dirProp(File("build")), sentryCli)
+      SentryCliProvider.getSentryCliPath(dirProp(File("")), dirProp(File("")), cliCacheDir)
+    SentryCliProvider.maybeDownloadCli(cliCacheDir, sentryCli)
 
     sentryPropertiesFile.writeText("cli.executable=$sentryCli")
 
@@ -363,13 +358,10 @@ class SentryPluginSourceContextTest :
     val helperProject = ProjectBuilder.builder().build()
     fun dirProp(f: File): DirectoryProperty =
       helperProject.objects.directoryProperty().apply { set(f) }
+    val cliCacheDir = dirProp(File("build/sentry-cli"))
     val sentryCli =
-      SentryCliProvider.getSentryCliPath(
-        dirProp(File("")),
-        dirProp(File("build")),
-        dirProp(File("")),
-      )
-    SentryCliProvider.maybeExtractFromResources(dirProp(File("build")), sentryCli)
+      SentryCliProvider.getSentryCliPath(dirProp(File("")), dirProp(File("")), cliCacheDir)
+    SentryCliProvider.maybeDownloadCli(cliCacheDir, sentryCli)
 
     sentryPropertiesFile.writeText("cli.executable=$sentryCli")
 
@@ -412,8 +404,9 @@ class SentryPluginSourceContextTest :
     val firstBuild = runner.build()
 
     val tempDir = Files.createTempDirectory("sentry-test")
-    val newCliPath = tempDir.resolve("sentry-cli")
-    Files.copy(Path.of(sentryCli), tempDir.resolve("sentry-cli"))
+    // Sentry CLI v4 refuses to run under its v3 name, sentry-cli.
+    val newCliPath = tempDir.resolve("sentry")
+    Files.copy(Path.of(sentryCli), newCliPath)
     newCliPath.toFile().deleteOnExit()
     tempDir.toFile().deleteOnExit()
 

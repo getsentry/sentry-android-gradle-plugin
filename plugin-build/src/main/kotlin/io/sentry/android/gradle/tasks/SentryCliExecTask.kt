@@ -2,6 +2,7 @@ package io.sentry.android.gradle.tasks
 
 import io.sentry.android.gradle.SentryCliProvider
 import io.sentry.android.gradle.telemetry.SentryTelemetryService
+import io.sentry.android.gradle.util.SentryCliEnv
 import io.sentry.android.gradle.util.info
 import io.sentry.android.gradle.util.setSentryPipelineEnv
 import org.apache.tools.ant.taskdefs.condition.Os
@@ -39,50 +40,22 @@ abstract class SentryCliExecTask : Exec() {
 
   @get:Input abstract val cliExecutable: Property<String>
 
+  @get:Internal abstract val cliCacheDirectory: DirectoryProperty
+
   @get:Internal abstract val buildDirectory: DirectoryProperty
 
   override fun exec() {
+    SentryCliProvider.maybeDownloadCli(cliCacheDirectory, cliExecutable.get())
     computeCommandLineArgs().let {
       commandLine(it)
       logger.info { "cli args: $it" }
     }
-    setSentryPropertiesEnv()
-    setSentryAuthTokenEnv()
+    cliEnvironment().forEach { (name, value) -> environment(name, value) }
     setSentryPipelineEnv()
     super.exec()
   }
 
   abstract fun getArguments(args: MutableList<String>)
-
-  private fun preArgs(): List<String> {
-    val args = mutableListOf<String>()
-
-    sentryUrl.orNull?.let {
-      args.add("--url")
-      args.add(it)
-    }
-
-    if (debug.getOrElse(false)) {
-      args.add("--log-level=debug")
-    }
-
-    sentryTelemetryService.orNull?.traceCli()?.let { args.addAll(it) }
-
-    return args
-  }
-
-  private fun postArgs(args: MutableList<String>): List<String> {
-    sentryOrganization.orNull?.let {
-      args.add("--org")
-      args.add(it)
-    }
-
-    sentryProject.orNull?.let {
-      args.add("--project")
-      args.add(it)
-    }
-    return args
-  }
 
   /** Computes the full list of arguments for the task */
   fun computeCommandLineArgs(): List<String> {
@@ -92,29 +65,22 @@ abstract class SentryCliExecTask : Exec() {
       args.add(1, "/c")
     }
 
-    args.add(SentryCliProvider.maybeExtractFromResources(buildDirectory, cliExecutable.get()))
-    args.addAll(preArgs())
+    args.add(cliExecutable.get())
+    if (debug.getOrElse(false)) {
+      args.add("--log-level=debug")
+    }
 
     getArguments(args)
 
-    return postArgs(args)
+    return args
   }
 
-  internal fun setSentryPropertiesEnv() {
-    val sentryProperties = sentryProperties.orNull
-    if (sentryProperties != null) {
-      environment("SENTRY_PROPERTIES", sentryProperties)
-    } else {
-      logger.info { "propsFile is null" }
-    }
-  }
-
-  internal fun setSentryAuthTokenEnv() {
-    val sentryAuthToken = sentryAuthToken.orNull
-    if (sentryAuthToken != null) {
-      environment("SENTRY_AUTH_TOKEN", sentryAuthToken)
-    } else {
-      logger.info { "sentryAuthToken is null" }
-    }
-  }
+  internal fun cliEnvironment(): Map<String, String> =
+    SentryCliEnv.resolve(
+      propertiesFile = sentryProperties.orNull?.asFile,
+      org = sentryOrganization.orNull,
+      project = sentryProject.orNull,
+      url = sentryUrl.orNull,
+      authToken = sentryAuthToken.orNull,
+    ) + sentryTelemetryService.orNull?.cliEnvironment().orEmpty()
 }

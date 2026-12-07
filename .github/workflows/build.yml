@@ -48,5 +48,7 @@ jobs:
           unzip plugin-build/build/distributions/$filename.zip -d /tmp
           find /tmp/$filename | grep "pom-default.xml"
           unzip /tmp/$filename/$filename.jar -d /tmp/jar/
-          find /tmp/jar | grep "bin/sentry-cli"
+          # The plugin downloads the Sentry CLI on demand instead of bundling it.
+          test -f /tmp/jar/io/sentry/android/gradle/sentry-cli.properties
+          test ! -e /tmp/jar/bin
           cat /tmp/$filename/pom-default.xml | grep -v "dev.gradleplugins"

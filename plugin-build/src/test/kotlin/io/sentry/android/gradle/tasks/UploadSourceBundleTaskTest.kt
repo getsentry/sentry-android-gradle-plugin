@@ -5,7 +5,6 @@ import io.sentry.android.gradle.sourcecontext.UploadSourceBundleTask
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.gradle.api.Project
 import org.gradle.api.tasks.TaskProvider
@@ -80,28 +79,7 @@ class UploadSourceBundleTaskTest {
   }
 
   @Test
-  fun `with sentryProperties file SENTRY_PROPERTIES is set correctly`() {
-    val project = createProject()
-    val propertiesFile = project.file("dummy/folder/sentry.properties")
-    val sourceBundleDir = File(project.buildDir, "dummy/folder")
-
-    val task: TaskProvider<UploadSourceBundleTask> =
-      project.tasks.register("testUploadSourceBundle", UploadSourceBundleTask::class.java) {
-        it.sourceBundleDir.set(sourceBundleDir)
-        it.autoUploadSourceContext.set(true)
-        it.sentryProperties.set(propertiesFile)
-      }
-
-    task.get().setSentryPropertiesEnv()
-
-    assertEquals(
-      propertiesFile.absolutePath,
-      task.get().environment["SENTRY_PROPERTIES"].toString(),
-    )
-  }
-
-  @Test
-  fun `with sentryAuthToken env variable is set correctly`() {
+  fun `with sentryAuthToken sets SENTRY_AUTH_TOKEN`() {
     val project = createProject()
     val sourceBundleDir = File(project.buildDir, "dummy/folder")
 
@@ -112,13 +90,13 @@ class UploadSourceBundleTaskTest {
         it.sentryAuthToken.set("<token>")
       }
 
-    task.get().setSentryAuthTokenEnv()
+    val env = task.get().cliEnvironment()
 
-    assertEquals("<token>", task.get().environment["SENTRY_AUTH_TOKEN"].toString())
+    assertEquals("<token>", env["SENTRY_AUTH_TOKEN"])
   }
 
   @Test
-  fun `with sentryUrl --url is set`() {
+  fun `with sentryUrl sets SENTRY_URL`() {
     val project = createProject()
     val sourceBundleDir = File(project.buildDir, "dummy/folder")
 
@@ -130,30 +108,13 @@ class UploadSourceBundleTaskTest {
         it.sentryUrl.set("https://some-host.sentry.io")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertTrue("--url" in args)
-    assertTrue("https://some-host.sentry.io" in args)
+    assertEquals("https://some-host.sentry.io", env["SENTRY_URL"])
   }
 
   @Test
-  fun `without sentryProperties file SENTRY_PROPERTIES is not set`() {
-    val project = createProject()
-    val sourceBundleDir = File(project.buildDir, "dummy/folder")
-
-    val task: TaskProvider<UploadSourceBundleTask> =
-      project.tasks.register("testUploadSourceBundle", UploadSourceBundleTask::class.java) {
-        it.sourceBundleDir.set(sourceBundleDir)
-        it.autoUploadSourceContext.set(true)
-      }
-
-    task.get().setSentryPropertiesEnv()
-
-    assertNull(task.get().environment["SENTRY_PROPERTIES"])
-  }
-
-  @Test
-  fun `with sentryOrganization adds --org`() {
+  fun `with sentryOrganization sets SENTRY_ORG`() {
     val project = createProject()
     val sourceBundleDir = File(project.buildDir, "dummy/folder")
 
@@ -165,14 +126,13 @@ class UploadSourceBundleTaskTest {
         it.sentryOrganization.set("dummy-org")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertTrue("--org" in args)
-    assertTrue("dummy-org" in args)
+    assertEquals("dummy-org", env["SENTRY_ORG"])
   }
 
   @Test
-  fun `with sentryProject adds --project`() {
+  fun `with sentryProject sets SENTRY_PROJECT`() {
     val project = createProject()
     val sourceBundleDir = File(project.buildDir, "dummy/folder")
 
@@ -184,10 +144,9 @@ class UploadSourceBundleTaskTest {
         it.sentryProject.set("dummy-proj")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertTrue("--project" in args)
-    assertTrue("dummy-proj" in args)
+    assertEquals("dummy-proj", env["SENTRY_PROJECT"])
   }
 
   private fun createProject(): Project {

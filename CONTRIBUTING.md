@@ -119,14 +119,14 @@ The `verify-plugin-build-dependencies` and `verify-compiler-plugin-dependencies`
 entry fails there rather than in the snapshot publish. Run the commands above locally before
 pushing a dependency change.
 
-# Overriding `sentry-cli` for local development
+# Overriding the Sentry CLI for local development
 
-If you want to use a local version of the sentry-cli for testing integration with the plugin, you can do so by setting the `cli.executable` property in the `sentry.properties` file of the target project.
+The plugin downloads the Sentry CLI v4 binary for the build host on first use and caches it in the Gradle user home. If you want to use a local build of the Sentry CLI for testing integration with the plugin, you can do so by setting the `cli.executable` property in the `sentry.properties` file of the target project. It must be a v4 binary, and not named `sentry-cli`, which v4 refuses to run as.
 
 Example `sentry.properties` file:
 
 ```properties
-cli.executable=/path/to/your/local/sentry-cli
+cli.executable=/path/to/your/local/sentry
 ```
 
 

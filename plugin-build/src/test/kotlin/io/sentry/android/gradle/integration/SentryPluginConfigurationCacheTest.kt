@@ -1,7 +1,6 @@
 package io.sentry.android.gradle.integration
 
 import io.sentry.BuildConfig
-import io.sentry.android.gradle.SentryCliProvider
 import io.sentry.android.gradle.readInstrumentable
 import io.sentry.android.gradle.readSentryModules
 import io.sentry.android.gradle.util.AgpVersions
@@ -13,7 +12,6 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.gradle.testfixtures.ProjectBuilder
 import org.gradle.testkit.runner.TaskOutcome
 import org.gradle.util.GradleVersion
 import org.hamcrest.CoreMatchers.`is`
@@ -262,16 +260,14 @@ class SentryPluginConfigurationCacheTest :
       run0.output,
     )
 
-    val buildDirProp =
-      ProjectBuilder.builder().build().objects.directoryProperty().apply {
-        set(File(runner.projectDir, "build"))
-      }
-    val cliPath = SentryCliProvider.getCliResourcesExtractionPath(buildDirProp).get().asFile
-
-    // On Gradle >= 8, the whole build folder is wiped anyway
-    if (cliPath.exists()) {
-      cliPath.delete()
-    }
+    // The plugin downloads the CLI into the Gradle user home, which is GradleRunner's default
+    // test kit directory here.
+    val testKitDir =
+      File(
+        System.getProperty("java.io.tmpdir"),
+        ".gradle-test-kit-${System.getProperty("user.name")}",
+      )
+    File(testKitDir, "caches/sentry-cli").deleteRecursively()
 
     // then it should be recovered on the next run
     val run1 = runner.build()

@@ -309,43 +309,10 @@ tasks.withType<Test>().configureEach {
   }
 }
 
-val downloadSentryCLI =
-  tasks.register<Exec>("downloadSentryCLI") {
-    onlyIf { shouldDownloadSentryCli() }
-    doFirst { logger.lifecycle("Downloading Sentry CLI...") }
-    executable("sh")
-    workingDir("../plugin-build")
-    args("-c", "./download-sentry-cli.sh")
-  }
-
-tasks.named("processResources").configure { dependsOn(downloadSentryCLI) }
-
-/**
- * Checks whether the sentry-cli.properties matches the copy in `./src/main/resources/bin/`. If it
- * doesn't, the CLI should be re-downloaded.
- */
-fun shouldDownloadSentryCli(): Boolean {
-  val cliDir: Array<File> = File("$projectDir/src/main/resources/bin/").listFiles() ?: emptyArray()
-  val expectedSpec = File("$projectDir/sentry-cli.properties")
-  val actualSpec = File("$projectDir/src/main/resources/bin/sentry-cli.properties")
-  return when {
-    cliDir.size <= 2 -> {
-      logger.lifecycle("Sentry CLI is missing")
-      true
-    }
-
-    !actualSpec.exists() -> {
-      logger.lifecycle("Sentry CLI version specification is missing")
-      true
-    }
-
-    expectedSpec.readText() != actualSpec.readText() -> {
-      logger.lifecycle("Downloaded Sentry CLI version specification doesn't match")
-      true
-    }
-
-    else -> false
-  }
+// The plugin downloads the CLI binary for the build host on demand and checks it against these
+// checksums, so only the pins ship in the jar.
+tasks.named<ProcessResources>("processResources").configure {
+  from("sentry-cli.properties") { into("io/sentry/android/gradle") }
 }
 
 buildConfig {

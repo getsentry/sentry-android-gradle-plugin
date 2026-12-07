@@ -1,17 +1,24 @@
 package io.sentry.android.gradle
 
-import io.sentry.android.gradle.SentryCliProvider.extractCliFromResources
-import io.sentry.android.gradle.SentryCliProvider.getCliSuffix
-import io.sentry.android.gradle.SentryCliProvider.getResourceUrl
+import com.google.common.truth.Truth.assertThat
+import com.sun.net.httpserver.HttpServer
+import io.sentry.BuildConfig
+import io.sentry.android.gradle.SentryCliProvider.downloadCli
+import io.sentry.android.gradle.SentryCliProvider.getCliTarget
 import io.sentry.android.gradle.SentryCliProvider.getSentryPropertiesPath
 import io.sentry.android.gradle.SentryCliProvider.searchCliInPropertiesFile
 import io.sentry.android.gradle.util.SystemPropertyRule
 import io.sentry.android.gradle.util.WithSystemProperty
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.InetSocketAddress
+import java.security.MessageDigest
+import java.util.Properties
+import java.util.zip.GZIPOutputStream
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Rule
@@ -100,119 +107,156 @@ class SentryCliProviderTest {
   }
 
   @Test
-  fun `searchCliInResources finds the file correctly`() {
-    val resourcePath = "./dummy-bin/dummy-sentry-cli"
-    val resourceFile =
-      javaClass
-        .getResource(".")
-        ?.let { File(it.file, resourcePath) }
-        ?.apply {
-          parentFile.mkdirs()
-          createNewFile()
-        }
-
-    val foundPath = getResourceUrl(resourcePath)
-    assertNotNull(foundPath)
-    assertTrue(foundPath.endsWith("/dummy-bin/dummy-sentry-cli"))
-
-    resourceFile?.delete()
-  }
-
-  @Test
-  fun `searchCliInResources returns null if file does not exist`() {
-    val resourcePath = "./dummy-bin/i-dont-exist"
-
-    assertNull(getResourceUrl(resourcePath))
-  }
-
-  @Test
-  fun `loadCliFromResourcesToTemp finds the file correctly`() {
-    val resourcePath = "./dummy-bin/dummy-sentry-cli"
-    val resourceFile =
-      javaClass
-        .getResource(".")
-        ?.let { File(it.file, resourcePath) }
-        ?.apply {
-          parentFile.mkdirs()
-          createNewFile()
-          writeText("echo \"This is just a dummy script\"")
-        }
-
-    val outputFile = File("bin", "output-bin")
-    val loadedPath = extractCliFromResources(resourcePath, outputFile)
-    assertNotNull(loadedPath)
-
-    val binContent = File(loadedPath).readText()
-    assertEquals("echo \"This is just a dummy script\"", binContent)
-
-    resourceFile?.delete()
-    outputFile.delete()
-  }
-
-  @Test
-  fun `loadCliFromResourcesToTemp returns null if file does not exist`() {
-    val resourcePath = "./dummy-bin/i-dont-exist"
-
-    assertNull(extractCliFromResources(resourcePath, File(".")))
-  }
-
-  @Test
   @WithSystemProperty(["os.name", "os.arch"], ["mac", "aarch64"])
-  fun `getCliSuffix on mac aarch64 returns Darwin-arm64`() {
-    assertEquals("Darwin-arm64", getCliSuffix())
-  }
-
-  @Test
-  @WithSystemProperty(["os.name", "os.arch"], ["mac", "arm64"])
-  fun `getCliSuffix on mac arm64 returns Darwin-arm64`() {
-    assertEquals("Darwin-arm64", getCliSuffix())
+  fun `getCliTarget on mac aarch64 returns darwin-arm64`() {
+    assertThat(getCliTarget()).isEqualTo("darwin-arm64")
   }
 
   @Test
   @WithSystemProperty(["os.name", "os.arch"], ["mac", "x86_64"])
-  fun `getCliSuffix on mac x86_64 returns Darwin-x86_64`() {
-    assertEquals("Darwin-x86_64", getCliSuffix())
+  fun `getCliTarget on mac x86_64 returns darwin-x64`() {
+    assertThat(getCliTarget()).isEqualTo("darwin-x64")
   }
 
   @Test
   @WithSystemProperty(["os.name", "os.arch"], ["linux", "amd64"])
-  fun `getCliSuffix on linux amd64 returns Linux-x86_64`() {
-    assertEquals("Linux-x86_64", getCliSuffix())
-  }
-
-  @Test
-  @WithSystemProperty(["os.name", "os.arch"], ["linux", "x86_64"])
-  fun `getCliSuffix on linux x86_64 returns Linux-x86_64`() {
-    assertEquals("Linux-x86_64", getCliSuffix())
-  }
-
-  @Test
-  @WithSystemProperty(["os.name", "os.arch"], ["linux", "arm64"])
-  fun `getCliSuffix on linux arm64 returns Linux-aarch64`() {
-    assertEquals("Linux-aarch64", getCliSuffix())
+  fun `getCliTarget on linux amd64 returns linux-x64`() {
+    assertThat(getCliTarget(testProjectDir.newFolder())).isEqualTo("linux-x64")
   }
 
   @Test
   @WithSystemProperty(["os.name", "os.arch"], ["linux", "aarch64"])
-  fun `getCliSuffix on linux aarch64 returns Linux-aarch64`() {
-    assertEquals("Linux-aarch64", getCliSuffix())
+  fun `getCliTarget on linux aarch64 returns linux-arm64`() {
+    assertThat(getCliTarget(testProjectDir.newFolder())).isEqualTo("linux-arm64")
+  }
+
+  @Test
+  @WithSystemProperty(["os.name", "os.arch"], ["linux", "amd64"])
+  fun `getCliTarget on musl linux returns the musl build`() {
+    val libDir =
+      testProjectDir.newFolder().apply { File(this, "ld-musl-x86_64.so.1").createNewFile() }
+
+    assertThat(getCliTarget(libDir)).isEqualTo("linux-x64-musl")
   }
 
   @Test
   @WithSystemProperty(["os.name", "os.arch"], ["linux", "armV7"])
-  fun `getCliSuffix on linux armV7 returns Linux-armV7`() {
-    assertEquals("Linux-armV7", getCliSuffix())
+  fun `getCliTarget on linux armV7 returns null`() {
+    assertThat(getCliTarget()).isNull()
   }
 
   @Test
-  @WithSystemProperty(["os.name"], ["windows"])
-  fun `getCliSuffix on win returns Windows-i686`() {
-    assertEquals("Windows-i686.exe", getCliSuffix())
+  @WithSystemProperty(["os.name", "os.arch"], ["Windows 11", "amd64"])
+  fun `getCliTarget on windows amd64 returns windows-x64`() {
+    assertThat(getCliTarget()).isEqualTo("windows-x64.exe")
   }
 
   @Test
-  @WithSystemProperty(["os.name"], ["¯\\_(ツ)_/¯"])
-  fun `getCliSuffix on an unknown platform returns null`() {
-    assertNull(getCliSuffix())
+  @WithSystemProperty(["os.name", "os.arch"], ["Windows 11", "aarch64"])
+  fun `getCliTarget on windows aarch64 returns windows-arm64`() {
+    assertThat(getCliTarget()).isEqualTo("windows-arm64.exe")
+  }
+
+  @Test
+  @WithSystemProperty(["os.name", "os.arch"], ["Windows 11", "x86"])
+  fun `getCliTarget on 32-bit windows returns null`() {
+    assertThat(getCliTarget()).isNull()
+  }
+
+  @Test
+  @WithSystemProperty(["os.name", "os.arch"], ["¯\\_(ツ)_/¯", "amd64"])
+  fun `getCliTarget on an unknown platform returns null`() {
+    assertThat(getCliTarget()).isNull()
+  }
+
+  @Test
+  fun `every target has a pinned checksum`() {
+    val properties = Properties()
+    SentryCliProvider::class.java.getResourceAsStream("sentry-cli.properties")!!.use {
+      properties.load(it)
+    }
+
+    assertThat(properties.stringPropertyNames())
+      .containsAtLeastElementsIn(TARGETS.map { "sentry-$it.gz" })
+  }
+
+  @Test
+  fun `downloadCli unpacks the binary when its checksum matches`() {
+    val destination = File(testProjectDir.root, "cache/sentry-linux-x64")
+    val compressed = gzip("#!/bin/sh".toByteArray())
+    val checksums = Properties().apply { setProperty("sentry-linux-x64.gz", sha256(compressed)) }
+
+    withCdn(compressed) { baseUrl -> downloadCli("linux-x64", destination, baseUrl, checksums) }
+
+    assertThat(destination.readText()).isEqualTo("#!/bin/sh")
+    assertThat(destination.canExecute()).isTrue()
+    assertThat(destination.parentFile.list()).asList().containsExactly("sentry-linux-x64")
+  }
+
+  @Test
+  fun `downloadCli rejects a binary whose checksum is not pinned`() {
+    val destination = File(testProjectDir.root, "cache/sentry-linux-x64")
+
+    withCdn(gzip("not the CLI".toByteArray())) { baseUrl ->
+      val error =
+        assertFailsWith<GradleException> { downloadCli("linux-x64", destination, baseUrl) }
+      assertThat(error).hasMessageThat().contains("SHA-256")
+    }
+    assertThat(destination.exists()).isFalse()
+    assertThat(destination.parentFile.list()).isEmpty()
+  }
+
+  @Test
+  fun `downloadCli explains how to use a local CLI when the download fails`() {
+    val destination = File(testProjectDir.root, "cache/sentry-linux-x64")
+
+    withCdn(response = null) { baseUrl ->
+      val error =
+        assertFailsWith<GradleException> { downloadCli("linux-x64", destination, baseUrl) }
+      assertThat(error).hasMessageThat().contains("cli.executable")
+    }
+    assertThat(destination.exists()).isFalse()
+  }
+
+  private fun sha256(content: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
+
+  private fun gzip(content: ByteArray): ByteArray =
+    ByteArrayOutputStream()
+      .also { out -> GZIPOutputStream(out).use { it.write(content) } }
+      .toByteArray()
+
+  /** Serves [response] for the linux-x64 asset, or a 404 when it is null. */
+  private fun withCdn(response: ByteArray?, block: (String) -> Unit) {
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/${BuildConfig.CliVersion}/sentry-linux-x64.gz") { exchange ->
+      if (response == null) {
+        exchange.sendResponseHeaders(404, -1)
+      } else {
+        exchange.sendResponseHeaders(200, response.size.toLong())
+        exchange.responseBody.use { it.write(response) }
+      }
+      exchange.close()
+    }
+    server.start()
+    try {
+      block("http://127.0.0.1:${server.address.port}")
+    } finally {
+      server.stop(0)
+    }
+  }
+
+  companion object {
+    private val TARGETS =
+      listOf(
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-arm64-musl",
+        "linux-x64",
+        "linux-x64-musl",
+        "windows-arm64.exe",
+        "windows-x64.exe",
+      )
   }
 }

@@ -1,6 +1,7 @@
 package io.sentry.android.gradle.util
 
 import io.sentry.BuildConfig
+import io.sentry.android.gradle.cliCacheDir
 import io.sentry.android.gradle.cliExecutableProvider
 import io.sentry.android.gradle.tasks.SentryCliExecTask
 import io.sentry.android.gradle.util.CliFailureReason.OUTDATED
@@ -18,6 +19,7 @@ fun ExecSpec.setSentryPipelineEnv() {
  */
 fun SentryCliExecTask.asSentryCliExec() {
   cliExecutable.set(project.cliExecutableProvider())
+  cliCacheDirectory.set(project.cliCacheDir())
   buildDirectory.set(project.layout.buildDirectory)
 
   isIgnoreExitValue = true
@@ -29,7 +31,7 @@ fun SentryCliExecTask.asSentryCliExec() {
     val err = errorOutput.toString()
     val exitValue = executionResult.orNull?.exitValue ?: 0
     if (exitValue != 0) {
-      when (val reason = CliFailureReason.fromErrOut(err)) {
+      when (val reason = CliFailureReason.from(exitValue, err)) {
         OUTDATED -> logger.warn { reason.message(name) }
         else -> {
           logger.lifecycle(err)

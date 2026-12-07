@@ -4,7 +4,6 @@ import io.sentry.android.gradle.cliExecutableProvider
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
@@ -80,28 +79,7 @@ class SentryUploadNativeSymbolsTaskTest {
   }
 
   @Test
-  fun `with sentryProperties file SENTRY_PROPERTIES is set correctly`() {
-    val project = createProject()
-    val propertiesFile = project.file("dummy/folder/sentry.properties")
-    val task = createTestTask(project) { it.sentryProperties.set(propertiesFile) }
-
-    task.setSentryPropertiesEnv()
-
-    assertEquals(propertiesFile.absolutePath, task.environment["SENTRY_PROPERTIES"].toString())
-  }
-
-  @Test
-  fun `without sentryProperties file SENTRY_PROPERTIES is not set`() {
-    val project = createProject()
-    val task = createTestTask(project)
-
-    task.setSentryPropertiesEnv()
-
-    assertNull(task.environment["SENTRY_PROPERTIES"])
-  }
-
-  @Test
-  fun `with sentryOrganization adds --org`() {
+  fun `with sentryOrganization sets SENTRY_ORG`() {
     val project = createProject()
     val task =
       createTestTask(project) {
@@ -111,14 +89,13 @@ class SentryUploadNativeSymbolsTaskTest {
         it.autoUploadNativeSymbol.set(true)
       }
 
-    val args = task.computeCommandLineArgs()
+    val env = task.cliEnvironment()
 
-    assertTrue("--org" in args)
-    assertTrue("dummy-org" in args)
+    assertEquals("dummy-org", env["SENTRY_ORG"])
   }
 
   @Test
-  fun `with sentryProject adds --project`() {
+  fun `with sentryProject sets SENTRY_PROJECT`() {
     val project = createProject()
     val task =
       createTestTask(project) {
@@ -128,14 +105,13 @@ class SentryUploadNativeSymbolsTaskTest {
         it.autoUploadNativeSymbol.set(true)
       }
 
-    val args = task.computeCommandLineArgs()
+    val env = task.cliEnvironment()
 
-    assertTrue("--project" in args)
-    assertTrue("dummy-proj" in args)
+    assertEquals("dummy-proj", env["SENTRY_PROJECT"])
   }
 
   @Test
-  fun `with sentryUrl adds --url`() {
+  fun `with sentryUrl sets SENTRY_URL`() {
     val project = createProject()
     val task =
       createTestTask(project) {
@@ -145,26 +121,9 @@ class SentryUploadNativeSymbolsTaskTest {
         it.autoUploadNativeSymbol.set(true)
       }
 
-    val args = task.computeCommandLineArgs()
+    val env = task.cliEnvironment()
 
-    assertTrue("--url" in args)
-    assertTrue("https://some-host.sentry.io" in args)
-  }
-
-  @Test
-  fun `the --url parameter is placed as the first argument`() {
-    val project = createProject()
-    val task =
-      createTestTask(project) {
-        it.sentryUrl.set("https://some-host.sentry.io")
-        it.includeNativeSources.set(true)
-        it.variantName.set("debug")
-        it.autoUploadNativeSymbol.set(true)
-      }
-
-    val args = task.computeCommandLineArgs()
-
-    assertEquals(1, args.indexOf("--url"))
+    assertEquals("https://some-host.sentry.io", env["SENTRY_URL"])
   }
 
   private fun createProject(): Project {

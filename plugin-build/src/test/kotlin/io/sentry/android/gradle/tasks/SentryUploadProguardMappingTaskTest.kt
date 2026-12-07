@@ -5,7 +5,6 @@ import java.io.File
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
@@ -43,7 +42,7 @@ class SentryUploadProguardMappingTaskTest {
     val args = task.get().computeCommandLineArgs()
 
     assertTrue(args.any { it.contains("sentry-cli") })
-    assertTrue("upload-proguard" in args)
+    assertTrue("proguard" in args)
     assertTrue("--uuid" in args)
     assertTrue(randomUuid.toString() in args)
     assertTrue(mappingFile.get().first().toString() in args)
@@ -71,7 +70,7 @@ class SentryUploadProguardMappingTaskTest {
     val args = task.get().computeCommandLineArgs()
 
     assertTrue(args.any { it.contains("sentry-cli") })
-    assertTrue("upload-proguard" in args)
+    assertTrue("proguard" in args)
     assertTrue("--uuid" in args)
     assertTrue(randomUuid.toString() in args)
     assertTrue(mappingFile.get().first().toString() in args)
@@ -159,41 +158,7 @@ class SentryUploadProguardMappingTaskTest {
   }
 
   @Test
-  fun `with sentryProperties file SENTRY_PROPERTIES is set correctly`() {
-    val project = createProject()
-    val propertiesFile = project.file("dummy/folder/sentry.properties")
-    val task: TaskProvider<SentryUploadProguardMappingsTask> =
-      project.tasks.register(
-        "testUploadProguardMapping",
-        SentryUploadProguardMappingsTask::class.java,
-      ) {
-        it.sentryProperties.set(propertiesFile)
-      }
-
-    task.get().setSentryPropertiesEnv()
-
-    assertEquals(
-      propertiesFile.absolutePath,
-      task.get().environment["SENTRY_PROPERTIES"].toString(),
-    )
-  }
-
-  @Test
-  fun `without sentryProperties file SENTRY_PROPERTIES is not set`() {
-    val project = createProject()
-    val task: TaskProvider<SentryUploadProguardMappingsTask> =
-      project.tasks.register(
-        "testUploadProguardMapping",
-        SentryUploadProguardMappingsTask::class.java,
-      )
-
-    task.get().setSentryPropertiesEnv()
-
-    assertNull(task.get().environment["SENTRY_PROPERTIES"])
-  }
-
-  @Test
-  fun `with sentryAuthToken env variable is set correctly`() {
+  fun `with sentryAuthToken sets SENTRY_AUTH_TOKEN`() {
     val project = createProject()
     val task: TaskProvider<SentryUploadProguardMappingsTask> =
       project.tasks.register(
@@ -203,13 +168,13 @@ class SentryUploadProguardMappingTaskTest {
         it.sentryAuthToken.set("<token>")
       }
 
-    task.get().setSentryAuthTokenEnv()
+    val env = task.get().cliEnvironment()
 
-    assertEquals("<token>", task.get().environment["SENTRY_AUTH_TOKEN"].toString())
+    assertEquals("<token>", env["SENTRY_AUTH_TOKEN"])
   }
 
   @Test
-  fun `with sentryUrl sets --url`() {
+  fun `with sentryUrl sets SENTRY_URL`() {
     val project = createProject()
     val uuidFileProvider = createFakeUuid(project)
     val mappingFile = createMappingFileProvider(project, "dummy/folder/mapping.txt")
@@ -225,14 +190,13 @@ class SentryUploadProguardMappingTaskTest {
         it.autoUploadProguardMapping.set(false)
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertTrue("--url" in args)
-    assertTrue("https://some-host.sentry.io" in args)
+    assertEquals("https://some-host.sentry.io", env["SENTRY_URL"])
   }
 
   @Test
-  fun `with sentryOrganization adds --org`() {
+  fun `with sentryOrganization sets SENTRY_ORG`() {
     val project = createProject()
     val uuidFileProvider = createFakeUuid(project)
 
@@ -249,14 +213,13 @@ class SentryUploadProguardMappingTaskTest {
         it.sentryOrganization.set("dummy-org")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertTrue("--org" in args)
-    assertTrue("dummy-org" in args)
+    assertEquals("dummy-org", env["SENTRY_ORG"])
   }
 
   @Test
-  fun `with sentryProject adds --project`() {
+  fun `with sentryProject sets SENTRY_PROJECT`() {
     val project = createProject()
     val uuidFileProvider = createFakeUuid(project)
 
@@ -273,10 +236,9 @@ class SentryUploadProguardMappingTaskTest {
         it.sentryProject.set("dummy-proj")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertTrue("--project" in args)
-    assertTrue("dummy-proj" in args)
+    assertEquals("dummy-proj", env["SENTRY_PROJECT"])
   }
 
   @Test

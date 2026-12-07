@@ -5,7 +5,6 @@ import com.google.common.truth.Subject
 import com.google.common.truth.Truth.assertAbout
 import com.google.common.truth.Truth.assertThat
 import io.sentry.android.gradle.cliExecutableProvider
-import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
@@ -81,48 +80,20 @@ class SentryUploadAppArtifactTaskTest {
   }
 
   @Test
-  fun `with sentryProperties file SENTRY_PROPERTIES is set correctly`() {
-    val project = createProject()
-    val propertiesFile = project.file("dummy/folder/sentry.properties")
-    val task: TaskProvider<SentryUploadAppArtifactTask> =
-      project.tasks.register("testUploadProguardMapping", SentryUploadAppArtifactTask::class.java) {
-        it.sentryProperties.set(propertiesFile)
-      }
-
-    task.get().setSentryPropertiesEnv()
-
-    assertEquals(
-      propertiesFile.absolutePath,
-      task.get().environment["SENTRY_PROPERTIES"].toString(),
-    )
-  }
-
-  @Test
-  fun `without sentryProperties file SENTRY_PROPERTIES is not set`() {
-    val project = createProject()
-    val task: TaskProvider<SentryUploadAppArtifactTask> =
-      project.tasks.register("testUploadProguardMapping", SentryUploadAppArtifactTask::class.java)
-
-    task.get().setSentryPropertiesEnv()
-
-    assertThat(task.get().environment).doesNotContainKey("SENTRY_PROPERTIES")
-  }
-
-  @Test
-  fun `with sentryAuthToken env variable is set correctly`() {
+  fun `with sentryAuthToken sets SENTRY_AUTH_TOKEN`() {
     val project = createProject()
     val task: TaskProvider<SentryUploadAppArtifactTask> =
       project.tasks.register("testUploadProguardMapping", SentryUploadAppArtifactTask::class.java) {
         it.sentryAuthToken.set("<token>")
       }
 
-    task.get().setSentryAuthTokenEnv()
+    val env = task.get().cliEnvironment()
 
-    assertThat(task.get().environment["SENTRY_AUTH_TOKEN"].toString()).contains("<token>")
+    assertThat(env).containsEntry("SENTRY_AUTH_TOKEN", "<token>")
   }
 
   @Test
-  fun `with sentryUrl sets --url`() {
+  fun `with sentryUrl sets SENTRY_URL`() {
     val project = createProject()
     val apkDir = project.apkDirProvider(dummyApkName)
     val task: TaskProvider<SentryUploadAppArtifactTask> =
@@ -132,15 +103,13 @@ class SentryUploadAppArtifactTaskTest {
         it.apk.set(apkDir)
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertThat(args).contains("--url")
-    assertThat(args).contains("https://some-host.sentry.io")
-    assertThatStrings(args).containsEndingWith(dummyApkName)
+    assertThat(env).containsEntry("SENTRY_URL", "https://some-host.sentry.io")
   }
 
   @Test
-  fun `with sentryOrganization adds --org`() {
+  fun `with sentryOrganization sets SENTRY_ORG`() {
     val project = createProject()
 
     val apkDir = project.apkDirProvider(dummyApkName)
@@ -151,14 +120,13 @@ class SentryUploadAppArtifactTaskTest {
         it.sentryOrganization.set("dummy-org")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertThat(args).contains("--org")
-    assertThat(args).contains("dummy-org")
+    assertThat(env).containsEntry("SENTRY_ORG", "dummy-org")
   }
 
   @Test
-  fun `with sentryProject adds --project`() {
+  fun `with sentryProject sets SENTRY_PROJECT`() {
     val project = createProject()
 
     val apkDir = project.apkDirProvider(dummyApkName)
@@ -169,10 +137,9 @@ class SentryUploadAppArtifactTaskTest {
         it.sentryProject.set("dummy-proj")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertThat(args).contains("--project")
-    assertThat(args).contains("dummy-proj")
+    assertThat(env).containsEntry("SENTRY_PROJECT", "dummy-proj")
   }
 
   @Test

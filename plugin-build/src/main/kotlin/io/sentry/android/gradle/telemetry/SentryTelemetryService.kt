@@ -196,18 +196,9 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
     }
   }
 
-  fun traceCli(): List<String> {
-    val args = mutableListOf<String>()
-    scopes.traceparent?.let { header ->
-      args.add("--header")
-      args.add("${header.name}:${header.value}")
-    }
-    scopes.baggage?.let { header ->
-      args.add("--header")
-      args.add("${header.name}:${header.value}")
-    }
-    return args
-  }
+  /** Turns off the Sentry CLI's own telemetry when the plugin's telemetry is off. */
+  fun cliEnvironment(): Map<String, String> =
+    if (scopes.isEnabled) emptyMap() else mapOf("SENTRY_CLI_NO_TELEMETRY" to "1")
 
   fun startTask(operation: String): ISpan? {
     didAddChildSpans = true
