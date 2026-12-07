@@ -74,13 +74,18 @@ enum class CliFailureReason(val message: (taskName: String) -> String) {
     private val V3_ARGUMENT_ERROR =
       Regex("""error: (unexpected argument|unrecognized subcommand)""")
 
+    // Sentry sends this detail for a missing org or project, and an empty body for an unknown
+    // route.
+    private const val RESOURCE_DOES_NOT_EXIST = "The requested resource does not exist"
+
     fun from(exitCode: Int, errOut: String): CliFailureReason =
       when {
         exitCode in NOT_AUTHENTICATED..TOKEN_INVALID -> INVALID_TOKEN
         exitCode == HOST_SCOPE -> URL_MISMATCH
         exitCode == MISSING_CONTEXT -> MISSING_ORG_OR_PROJECT
         exitCode == API_ERROR && "401 Unauthorized" in errOut -> INVALID_TOKEN
-        exitCode == API_ERROR && "404 Not Found" in errOut -> OUTDATED
+        exitCode == API_ERROR && "404 Not Found" in errOut && RESOURCE_DOES_NOT_EXIST !in errOut ->
+          OUTDATED
         exitCode == INVALID_ARGUMENT -> INCOMPATIBLE_CLI
         V3_ARGUMENT_ERROR.containsMatchIn(errOut) -> INCOMPATIBLE_CLI
         else -> UNKNOWN

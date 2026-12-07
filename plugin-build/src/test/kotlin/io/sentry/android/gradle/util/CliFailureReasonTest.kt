@@ -30,6 +30,13 @@ class CliFailureReasonTest(
           CliFailureReason.OUTDATED,
         ),
         arrayOf(
+          30,
+          "Error: Failed to get chunk upload options: 404 Not Found\n" +
+            "  Endpoint: /api/0/organizations/o/chunk-upload/\n" +
+            "  The requested resource does not exist",
+          CliFailureReason.UNKNOWN,
+        ),
+        arrayOf(
           22,
           "Error: Could not auto-detect organization and project.",
           CliFailureReason.MISSING_ORG_OR_PROJECT,
