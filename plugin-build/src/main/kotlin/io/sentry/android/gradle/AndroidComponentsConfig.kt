@@ -171,13 +171,11 @@ fun ApplicationAndroidComponentsExtension.configure(
       // Newer Flutter versions use their own task type and don't need the dependency. From 3.50.1,
       // it forms a cycle when Sentry is applied first, because their task is a transform of the
       // merged assets too.
-      project.afterEvaluate {
-        project.tasks.findByName("copyFlutterAssets${variant.name.capitalized}")?.let {
-          flutterAssetsTask ->
-          if (flutterAssetsTask is Copy) {
-            injectAssetsTask.configure { injectTask -> injectTask.dependsOn(flutterAssetsTask) }
-          }
-        }
+      val flutterAssetsTaskName = "copyFlutterAssets${variant.name.capitalized}"
+      injectAssetsTask.configure { injectTask ->
+        injectTask.dependsOn(
+          project.tasks.withType(Copy::class.java).matching { it.name == flutterAssetsTaskName }
+        )
       }
 
       val instrumentationConfig =
