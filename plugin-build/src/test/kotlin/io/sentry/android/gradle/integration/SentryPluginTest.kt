@@ -1319,9 +1319,9 @@ class SentryPluginTest :
   }
 
   @Test
-  fun `copyFlutterAssetsDebug as an assets transform does not form a cycle`() {
+  fun `copyFlutterAssets as an assets transform does not form a cycle`() {
     assumeThat(
-      "We only wire up the copyFlutterAssets task " + "if the transform API (AGP >= 7.4.0) is used",
+      "Sentry only injects its properties as an assets transform on AGP >= 7.4.0",
       SemVer.parse(androidGradlePluginVersion) >= AgpVersions.VERSION_7_4_0,
       `is`(true),
     )
@@ -1361,19 +1361,21 @@ class SentryPluginTest :
         .trimIndent()
     )
 
-    // then the build succeeds and both transforms run
-    val build = runner.withArguments(":app:assembleDebug").build()
+    // then the build succeeds, both transforms run, and our properties reach the APK through
+    // Flutter's transform
+    val build = runner.withArguments(":app:assembleRelease").build()
 
     assertEquals(
       TaskOutcome.SUCCESS,
-      build.task(":app:copyFlutterAssetsDebug")?.outcome,
+      build.task(":app:copyFlutterAssetsRelease")?.outcome,
       build.output,
     )
     assertEquals(
       TaskOutcome.SUCCESS,
-      build.task(":app:injectSentryDebugMetaPropertiesIntoAssetsDebug")?.outcome,
+      build.task(":app:injectSentryDebugMetaPropertiesIntoAssetsRelease")?.outcome,
       build.output,
     )
+    verifyProguardUuid(testProjectDir.root)
   }
 
   private fun assertNoAnalyticsUnwrapWarning(build: BuildResult) {

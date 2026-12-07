@@ -166,9 +166,11 @@ fun ApplicationAndroidComponentsExtension.configure(
         .toTransform(SingleArtifact.ASSETS)
 
       // Flutter 3.47 and older copy their assets into the merged assets with a Copy task, which
-      // Gradle rejects unless our transform depends on it. Newer Flutter versions use their own
-      // task type and don't need the dependency; from 3.50.1 it would even form a cycle, because
-      // their task is a transform of the merged assets too.
+      // Gradle rejects unless our transform depends on it:
+      // https://github.com/flutter/flutter/blob/4cf24164269a5ebf0c16a028a00727d0e77bbb05/packages/flutter_tools/gradle/src/main/kotlin/FlutterPlugin.kt#L746-L778
+      // Newer Flutter versions use their own task type and don't need the dependency. From 3.50.1,
+      // it forms a cycle when Sentry is applied first, because their task is a transform of the
+      // merged assets too.
       project.afterEvaluate {
         project.tasks.findByName("copyFlutterAssets${variant.name.capitalized}")?.let {
           flutterAssetsTask ->
