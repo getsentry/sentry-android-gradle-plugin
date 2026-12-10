@@ -70,6 +70,10 @@ jobs:
           gradle-version: ${{ matrix.gradle }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+      # Temporary, until the pinned Sentry CLI version is on Maven Central.
+      - name: Stage the Sentry CLI for the sample apps
+        run: ./gradlew -p plugin-build stageSentryCli
+
       - name: Build the Release variants and integrationTest
         run: gradle assembleRelease bundleRelease integrationTest
 
