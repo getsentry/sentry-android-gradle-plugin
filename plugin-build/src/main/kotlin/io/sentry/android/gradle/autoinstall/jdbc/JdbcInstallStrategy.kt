@@ -1,23 +1,16 @@
 package io.sentry.android.gradle.autoinstall.jdbc
 
-import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.autoinstall.AbstractInstallStrategy
 import io.sentry.android.gradle.autoinstall.InstallStrategyRegistrar
+import io.sentry.android.gradle.autoinstall.withInstallRule
 import io.sentry.android.gradle.util.SemVer
 import javax.inject.Inject
+import org.gradle.api.artifacts.CacheableRule
 import org.gradle.api.artifacts.dsl.ComponentMetadataHandler
-import org.slf4j.Logger
 
-// @CacheableRule
-abstract class JdbcInstallStrategy : AbstractInstallStrategy {
-
-  constructor(sentryVersion: String, logger: Logger) : super(sentryVersion) {
-    this.logger = logger
-  }
-
-  @Suppress("unused") // used by Gradle
-  @Inject // inject is needed to avoid Gradle error
-  constructor(sentryVersion: String) : this(sentryVersion, SentryPlugin.logger)
+@CacheableRule
+abstract class JdbcInstallStrategy @Inject constructor(sentryVersion: String) :
+  AbstractInstallStrategy(sentryVersion) {
 
   override val sentryModuleId: String
     get() = SENTRY_JDBC_ID
@@ -48,36 +41,25 @@ abstract class JdbcInstallStrategy : AbstractInstallStrategy {
     internal const val SENTRY_JDBC_ID = "sentry-jdbc"
 
     override fun register(component: ComponentMetadataHandler, sentryVersion: String) {
-      component.withModule("$SPRING_JDBC_GROUP:$SPRING_JDBC_ID", JdbcInstallStrategy::class.java) {
-        it.params(sentryVersion)
-      }
-      component.withModule("$HSQL_GROUP:$HSQL_ID", JdbcInstallStrategy::class.java) {
-        it.params(sentryVersion)
-      }
-      component.withModule("$MYSQL_GROUP:$MYSQL_ID", JdbcInstallStrategy::class.java) {
-        it.params(sentryVersion)
-      }
-      component.withModule("$MARIADB_GROUP:$MARIADB_ID", JdbcInstallStrategy::class.java) {
-        it.params(sentryVersion)
-      }
-      component.withModule("$POSTGRES_GROUP:$POSTGRES_ID", JdbcInstallStrategy::class.java) {
-        it.params(sentryVersion)
-      }
+      component.withInstallRule<JdbcInstallStrategy>(
+        "$SPRING_JDBC_GROUP:$SPRING_JDBC_ID",
+        sentryVersion,
+      )
+      component.withInstallRule<JdbcInstallStrategy>("$HSQL_GROUP:$HSQL_ID", sentryVersion)
+      component.withInstallRule<JdbcInstallStrategy>("$MYSQL_GROUP:$MYSQL_ID", sentryVersion)
+      component.withInstallRule<JdbcInstallStrategy>("$MARIADB_GROUP:$MARIADB_ID", sentryVersion)
+      component.withInstallRule<JdbcInstallStrategy>("$POSTGRES_GROUP:$POSTGRES_ID", sentryVersion)
 
       (5..14).forEach {
-        component.withModule(
+        component.withInstallRule<JdbcInstallStrategy>(
           "$ORACLE_GROUP:$ORACLE_OJDBC_ID_PREFIX$it",
-          JdbcInstallStrategy::class.java,
-        ) {
-          it.params(sentryVersion)
-        }
+          sentryVersion,
+        )
 
-        component.withModule(
+        component.withInstallRule<JdbcInstallStrategy>(
           "$ORACLE_DATABASE_GROUP:$ORACLE_OJDBC_ID_PREFIX$it",
-          JdbcInstallStrategy::class.java,
-        ) {
-          it.params(sentryVersion)
-        }
+          sentryVersion,
+        )
       }
     }
   }

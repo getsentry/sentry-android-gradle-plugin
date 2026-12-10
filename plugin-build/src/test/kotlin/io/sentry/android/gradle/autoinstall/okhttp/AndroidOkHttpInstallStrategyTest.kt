@@ -94,5 +94,9 @@ class AndroidOkHttpInstallStrategyTest {
   }
 
   private class AndroidOkHttpInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    AndroidOkHttpInstallStrategy(sentryVersion, logger)
+    AndroidOkHttpInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

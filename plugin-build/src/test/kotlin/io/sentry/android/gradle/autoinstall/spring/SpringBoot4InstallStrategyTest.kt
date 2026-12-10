@@ -128,5 +128,9 @@ class SpringBoot4InstallStrategyTest {
   }
 
   private class SpringBoot4InstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    SpringBoot4InstallStrategy(sentryVersion, logger)
+    SpringBoot4InstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

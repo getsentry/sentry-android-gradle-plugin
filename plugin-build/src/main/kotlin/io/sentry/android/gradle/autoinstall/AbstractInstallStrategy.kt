@@ -1,5 +1,6 @@
 package io.sentry.android.gradle.autoinstall
 
+import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.util.SemVer
 import io.sentry.android.gradle.util.debug
 import io.sentry.android.gradle.util.info
@@ -10,7 +11,7 @@ import org.slf4j.Logger
 
 abstract class AbstractInstallStrategy(private val sentryVersion: String) : ComponentMetadataRule {
 
-  protected lateinit var logger: Logger
+  protected var logger: Logger = SentryPlugin.logger
 
   protected abstract val sentryModuleId: String
 
@@ -46,43 +47,33 @@ abstract class AbstractInstallStrategy(private val sentryVersion: String) : Comp
       } ?: return
     }
 
-    if (minSupportedSentryVersion.major > 0) {
-      try {
-        val sentrySemVersion = SemVer.parse(sentryVersion)
-        if (sentrySemVersion < minSupportedSentryVersion) {
+    if (minSupportedSentryVersion.major > 0 || maxSupportedSentryVersion.major > 0) {
+      val sentrySemVersion =
+        try {
+          SemVer.parse(sentryVersion)
+        } catch (ex: IllegalArgumentException) {
           logger.warn {
-            "$sentryModuleId won't be installed because the current sentry version " +
-              "($sentrySemVersion) is lower than the minimum supported sentry version " +
-              "($minSupportedSentryVersion)"
+            "$sentryModuleId won't be installed because the provided " +
+              "sentry version(${sentryVersion}) could not be " +
+              "processed as a semantic version."
           }
           return
         }
-      } catch (ex: IllegalArgumentException) {
+
+      if (minSupportedSentryVersion.major > 0 && sentrySemVersion < minSupportedSentryVersion) {
         logger.warn {
-          "$sentryModuleId won't be installed because the provided " +
-            "sentry version(${sentryVersion}) could not be " +
-            "processed as a semantic version."
+          "$sentryModuleId won't be installed because the current sentry version " +
+            "($sentrySemVersion) is lower than the minimum supported sentry version " +
+            "($minSupportedSentryVersion)"
         }
         return
       }
-    }
 
-    if (maxSupportedSentryVersion.major > 0) {
-      try {
-        val sentrySemVersion = SemVer.parse(sentryVersion)
-        if (sentrySemVersion > maxSupportedSentryVersion) {
-          logger.debug {
-            "$sentryModuleId won't be installed because the current sentry version " +
-              "($sentrySemVersion) is higher than the maximum supported sentry version " +
-              "($maxSupportedSentryVersion)"
-          }
-          return
-        }
-      } catch (ex: IllegalArgumentException) {
-        logger.warn {
-          "$sentryModuleId won't be installed because the provided " +
-            "sentry version(${sentryVersion}) could not be " +
-            "processed as a semantic version."
+      if (maxSupportedSentryVersion.major > 0 && sentrySemVersion > maxSupportedSentryVersion) {
+        logger.debug {
+          "$sentryModuleId won't be installed because the current sentry version " +
+            "($sentrySemVersion) is higher than the maximum supported sentry version " +
+            "($maxSupportedSentryVersion)"
         }
         return
       }

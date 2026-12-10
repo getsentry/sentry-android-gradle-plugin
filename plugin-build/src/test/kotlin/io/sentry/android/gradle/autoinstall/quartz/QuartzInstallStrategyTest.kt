@@ -63,5 +63,9 @@ class QuartzInstallStrategyTest {
   }
 
   private class QuartzInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    QuartzInstallStrategy(sentryVersion, logger)
+    QuartzInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

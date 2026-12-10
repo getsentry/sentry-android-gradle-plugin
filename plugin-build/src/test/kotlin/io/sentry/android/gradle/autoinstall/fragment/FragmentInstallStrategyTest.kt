@@ -64,5 +64,9 @@ class FragmentInstallStrategyTest {
   }
 
   private class FragmentInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    FragmentInstallStrategy(sentryVersion, logger)
+    FragmentInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

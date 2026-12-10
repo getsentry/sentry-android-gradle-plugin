@@ -1,23 +1,16 @@
 package io.sentry.android.gradle.autoinstall.fragment
 
-import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.autoinstall.AbstractInstallStrategy
 import io.sentry.android.gradle.autoinstall.InstallStrategyRegistrar
+import io.sentry.android.gradle.autoinstall.withInstallRule
 import io.sentry.android.gradle.util.SemVer
 import javax.inject.Inject
+import org.gradle.api.artifacts.CacheableRule
 import org.gradle.api.artifacts.dsl.ComponentMetadataHandler
-import org.slf4j.Logger
 
-// @CacheableRule // TODO: make it cacheable somehow (probably depends on parameters)
-abstract class FragmentInstallStrategy : AbstractInstallStrategy {
-
-  constructor(sentryVersion: String, logger: Logger) : super(sentryVersion) {
-    this.logger = logger
-  }
-
-  @Suppress("unused") // used by Gradle
-  @Inject // inject is needed to avoid Gradle error
-  constructor(sentryVersion: String) : this(sentryVersion, SentryPlugin.logger)
+@CacheableRule
+abstract class FragmentInstallStrategy @Inject constructor(sentryVersion: String) :
+  AbstractInstallStrategy(sentryVersion) {
 
   override val sentryModuleId: String
     get() = SENTRY_FRAGMENT_ID
@@ -31,9 +24,10 @@ abstract class FragmentInstallStrategy : AbstractInstallStrategy {
     internal const val SENTRY_FRAGMENT_ID = "sentry-android-fragment"
 
     override fun register(component: ComponentMetadataHandler, sentryVersion: String) {
-      component.withModule("$FRAGMENT_GROUP:$FRAGMENT_ID", FragmentInstallStrategy::class.java) {
-        it.params(sentryVersion)
-      }
+      component.withInstallRule<FragmentInstallStrategy>(
+        "$FRAGMENT_GROUP:$FRAGMENT_ID",
+        sentryVersion,
+      )
     }
   }
 }
