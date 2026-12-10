@@ -99,27 +99,25 @@ class SentryPluginSourceContextNonAndroidTest :
     val customContents = testProjectDir.withDummyCustomFile()
 
     val result = runner.appendArguments("app:assemble").build()
-    assertTrue(result.output) { "\"--org\" \"sentry-sdks\"" in result.output }
-    assertTrue(result.output) { "\"--project\" \"sentry-android\"" in result.output }
     assertTrue(result.output) { "BUILD SUCCESSFUL" in result.output }
 
     verifySourceBundleContents(
       testProjectDir.root,
-      "files/_/_/com/example/Example.jvm",
+      "files/_/com/example/Example.jvm",
       ktContents,
       variant = "java",
       archivePath = "app/build/libs/app.jar",
     )
     verifySourceBundleContents(
       testProjectDir.root,
-      "files/_/_/com/example/TestJava.jvm",
+      "files/_/com/example/TestJava.jvm",
       javaContents,
       variant = "java",
       archivePath = "app/build/libs/app.jar",
     )
     verifySourceBundleContents(
       testProjectDir.root,
-      "files/_/_/io/other/TestCustom.jvm",
+      "files/_/io/other/TestCustom.jvm",
       customContents,
       variant = "java",
       archivePath = "app/build/libs/app.jar",
@@ -160,7 +158,7 @@ class SentryPluginSourceContextNonAndroidTest :
 
     verifySourceBundleContents(
       testProjectDir.root,
-      "files/_/_/com/example/TestJava.jvm",
+      "files/_/com/example/TestJava.jvm",
       javaContents,
       variant = "java",
       archivePath = "app/build/libs/app.jar",

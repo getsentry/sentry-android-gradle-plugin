@@ -30,6 +30,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      # Temporary, until the pinned Sentry CLI version is on Maven Central.
+      - name: Stage the Sentry CLI for the sample apps
+        run: ./gradlew -p plugin-build stageSentryCli
+
       - name: Build Gradle Plugin, Kotlin Compiler Plugin, and Snapshots Runtime distribution artifacts
         run: ./gradlew assemble
 
@@ -48,5 +52,7 @@ jobs:
           unzip plugin-build/build/distributions/$filename.zip -d /tmp
           find /tmp/$filename | grep "pom-default.xml"
           unzip /tmp/$filename/$filename.jar -d /tmp/jar/
-          find /tmp/jar | grep "bin/sentry-cli"
+          # The plugin resolves the Sentry CLI as a Gradle dependency instead of bundling it.
+          test -f /tmp/jar/io/sentry/android/gradle/sentry-cli.properties
+          test ! -e /tmp/jar/bin
           cat /tmp/$filename/pom-default.xml | grep -v "dev.gradleplugins"

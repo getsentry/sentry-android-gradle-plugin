@@ -2,6 +2,16 @@
 
 ## 6.29.0
 
+### Breaking Changes
+
+- Move to Sentry CLI v4 and resolve it as a Gradle dependency instead of bundling it ([#1535](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1535))
+  - The plugin resolves only the Sentry CLI binary for the build host, as the Maven Central dependency `io.sentry:sentry-cli:<version>`. Gradle picks the binary for the host by the OS, architecture and libc attributes in the module's Gradle module metadata. It resolves it from the repositories the project already declares, including the ones in `settings.gradle`, and adds none. Gradle's `--offline`, proxy settings, repository mirrors, dependency cache and `--refresh-dependencies` apply to it as to any dependency.
+  - Builds whose repositories don't include Maven Central or a mirror of it need `cli.executable` in `sentry.properties`, which skips the resolution.
+  - Builds with [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) need an entry for the CLI archive of every OS and architecture that builds the app. Run `./gradlew --write-verification-metadata sha256 :app:unpackSentryCli` on each of them to add one.
+  - `cli.executable` must point to a Sentry CLI v4 (`sentry`) binary, which must not be named `sentry-cli`.
+  - Sentry CLI v4 has no 32-bit (i686, armv7) builds.
+  - The plugin passes `defaults.org`, `defaults.project`, `defaults.url` and `auth.token` from `sentry.properties` to the CLI. Other `sentry.properties` keys are ignored, with a warning. See the [migration guide](https://cli.sentry.dev/migrating-from-v3/#configuration).
+
 ### Features
 
 - Add WebView tracing instrumentation, which connects the app's trace with web content in a `WebView` on every `loadUrl` call ([#1505](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1505))

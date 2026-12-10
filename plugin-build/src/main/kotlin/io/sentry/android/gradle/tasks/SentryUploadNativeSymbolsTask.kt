@@ -34,23 +34,25 @@ abstract class SentryUploadNativeSymbolsTask : SentryCliExecTask() {
   override fun getArguments(args: MutableList<String>) {
     args.add("debug-files")
     args.add("upload")
+    // Sentry CLI v4 waits for Sentry to process the upload when it runs in CI.
+    args.add("--no-wait")
 
     if (!autoUploadNativeSymbol.get()) {
       args.add("--no-upload")
     }
 
-    // eg absoluteProjectFolderPath/build/intermediates/merged_native_libs/{variantName}
-    // where {variantName} could be debug/release...
-    args.add(
-      File(buildDirectory.get().asFile, "intermediates/merged_native_libs/${variantName.get()}")
-        .absolutePath
-    )
+    args.add(nativeLibsDir().absolutePath)
 
     // Only include sources if includeNativeSources is enabled, as this is opt-in feature
     if (includeNativeSources.get()) {
       args.add("--include-sources")
     }
   }
+
+  // eg absoluteProjectFolderPath/build/intermediates/merged_native_libs/{variantName}
+  // where {variantName} could be debug/release...
+  internal fun nativeLibsDir(): File =
+    File(buildDirectory.get().asFile, "intermediates/merged_native_libs/${variantName.get()}")
 
   companion object {
     fun register(
@@ -86,6 +88,9 @@ abstract class SentryUploadNativeSymbolsTask : SentryCliExecTask() {
           task.sentryTelemetryService.set(sentryTelemetryProvider)
           task.asSentryCliExec()
           task.withSentryTelemetry(extension, sentryTelemetryProvider)
+          // sentry-cli v3 uploaded nothing for a missing path, but Sentry CLI v4 fails, and a
+          // variant without native libraries has no such directory.
+          task.onlyIf { (it as SentryUploadNativeSymbolsTask).nativeLibsDir().exists() }
         }
       return uploadSentryNativeSymbolsTask
     }

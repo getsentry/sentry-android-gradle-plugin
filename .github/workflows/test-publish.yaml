@@ -33,10 +33,14 @@ jobs:
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+      # Temporary, until the pinned Sentry CLI version is on Maven Central.
+      - name: Stage the Sentry CLI for the sample apps
+        run: ./gradlew -p plugin-build stageSentryCli
+
       - name: Build the Release variant
         shell: bash
         run: ./gradlew assembleRelease --no-build-cache | tee gradle.log
 
       - name: Verify that Native Symbols were uploaded
-        run: grep "Uploaded [1-9][0-9]* missing debug information file" gradle.log
+        run: grep "Uploaded [1-9][0-9]* debug file(s) to " gradle.log
         if: env.SENTRY_AUTH_TOKEN != null

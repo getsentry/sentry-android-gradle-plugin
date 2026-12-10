@@ -5,7 +5,6 @@ import io.sentry.android.gradle.cliExecutableProvider
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
@@ -22,7 +21,7 @@ class SentryUploadSnapshotsTaskTest {
 
     val args = task.computeCommandLineArgs()
 
-    assertTrue(args.any { it.contains("sentry-cli") })
+    assertTrue(args.any { it.contains("sentry") })
     assertTrue("snapshots" in args)
     assertTrue("upload" in args)
     assertTrue("--app-id" in args)
@@ -45,78 +44,42 @@ class SentryUploadSnapshotsTaskTest {
   }
 
   @Test
-  fun `with sentryProperties file SENTRY_PROPERTIES is set correctly`() {
-    val project = createProject()
-    val propertiesFile = project.file("dummy/folder/sentry.properties")
-    val task = createTestTask(project) { it.sentryProperties.set(propertiesFile) }
-
-    task.setSentryPropertiesEnv()
-
-    assertEquals(propertiesFile.absolutePath, task.environment["SENTRY_PROPERTIES"].toString())
-  }
-
-  @Test
-  fun `without sentryProperties file SENTRY_PROPERTIES is not set`() {
-    val task = createTestTask()
-
-    task.setSentryPropertiesEnv()
-
-    assertNull(task.environment["SENTRY_PROPERTIES"])
-  }
-
-  @Test
-  fun `with sentryOrganization adds --org`() {
+  fun `with sentryOrganization sets SENTRY_ORG`() {
     val task = createTestTask {
       it.sentryOrganization.set("dummy-org")
       it.appId.set("com.example")
       it.snapshotsPath.set(File("/path/to/snapshots"))
     }
 
-    val args = task.computeCommandLineArgs()
+    val env = task.cliEnvironment()
 
-    assertTrue("--org" in args)
-    assertTrue("dummy-org" in args)
+    assertEquals("dummy-org", env["SENTRY_ORG"])
   }
 
   @Test
-  fun `with sentryProject adds --project`() {
+  fun `with sentryProject sets SENTRY_PROJECT`() {
     val task = createTestTask {
       it.sentryProject.set("dummy-proj")
       it.appId.set("com.example")
       it.snapshotsPath.set(File("/path/to/snapshots"))
     }
 
-    val args = task.computeCommandLineArgs()
+    val env = task.cliEnvironment()
 
-    assertTrue("--project" in args)
-    assertTrue("dummy-proj" in args)
+    assertEquals("dummy-proj", env["SENTRY_PROJECT"])
   }
 
   @Test
-  fun `with sentryUrl adds --url`() {
+  fun `with sentryUrl sets SENTRY_URL`() {
     val task = createTestTask {
       it.sentryUrl.set("https://some-host.sentry.io")
       it.appId.set("com.example")
       it.snapshotsPath.set(File("/path/to/snapshots"))
     }
 
-    val args = task.computeCommandLineArgs()
+    val env = task.cliEnvironment()
 
-    assertTrue("--url" in args)
-    assertTrue("https://some-host.sentry.io" in args)
-  }
-
-  @Test
-  fun `the --url parameter is placed as the first argument`() {
-    val task = createTestTask {
-      it.sentryUrl.set("https://some-host.sentry.io")
-      it.appId.set("com.example")
-      it.snapshotsPath.set(File("/path/to/snapshots"))
-    }
-
-    val args = task.computeCommandLineArgs()
-
-    assertEquals(1, args.indexOf("--url"))
+    assertEquals("https://some-host.sentry.io", env["SENTRY_URL"])
   }
 
   @Test

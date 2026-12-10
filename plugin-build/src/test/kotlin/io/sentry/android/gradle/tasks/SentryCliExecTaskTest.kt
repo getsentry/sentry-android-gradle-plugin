@@ -1,11 +1,10 @@
 package io.sentry.android.gradle.tasks
 
+import com.google.common.truth.Truth.assertThat
 import io.sentry.android.gradle.SentryCliProvider
 import io.sentry.android.gradle.cliExecutableProvider
+import io.sentry.android.gradle.util.asSentryCliExec
 import java.io.File
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import org.gradle.api.Project
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.testfixtures.ProjectBuilder
@@ -18,20 +17,31 @@ class SentryCliExecTaskTest {
   @get:Rule val tempDir = TemporaryFolder()
 
   @Test
-  fun `cli path is resolved and extracted from resources`() {
+  fun `the CLI comes from the unpack task`() {
     val project = createProject()
-    val cliPath =
-      SentryCliProvider.getCliResourcesExtractionPath(project.layout.buildDirectory).get().asFile
-
-    assertTrue(!cliPath.exists())
 
     val task: TaskProvider<TestTask> =
-      project.tasks.register("testTask", TestTask::class.java) { it.configureCliPaths(project) }
+      project.tasks.register("testTask", TestTask::class.java) { it.asSentryCliExec() }
 
-    val args = task.get().computeCommandLineArgs()
+    val cli = File(task.get().computeCommandLineArgs().last())
 
-    assertTrue(cliPath.exists())
-    assertEquals(cliPath.absolutePath, File(args[0]).absolutePath)
+    assertThat(cli).isEqualTo(project.file("build/sentry/cli/${cli.name}"))
+    assertThat(task.get().cliFile.buildDependencies.getDependencies(task.get()).map { it.name })
+      .containsExactly(SentryCliProvider.UNPACK_TASK_NAME)
+  }
+
+  @Test
+  fun `cli executable from sentry properties replaces the resolved CLI`() {
+    val project = createProject()
+    val cli = tempDir.newFile("sentry")
+    project.file("sentry.properties").writeText("cli.executable=${cli.absolutePath}")
+
+    val task: TaskProvider<TestTask> =
+      project.tasks.register("testTask", TestTask::class.java) { it.asSentryCliExec() }
+
+    assertThat(task.get().computeCommandLineArgs().last()).isEqualTo(cli.absolutePath)
+    assertThat(task.get().cliFile.files).containsExactly(cli)
+    assertThat(task.get().cliFile.buildDependencies.getDependencies(task.get())).isEmpty()
   }
 
   @Test
@@ -40,96 +50,30 @@ class SentryCliExecTaskTest {
 
     val task: TaskProvider<TestTask> =
       project.tasks.register("testTask", TestTask::class.java) {
-        it.configureCliPaths(project)
+        it.cliExecutable.set(project.cliExecutableProvider())
         it.debug.set(true)
       }
 
     val args = task.get().computeCommandLineArgs()
 
-    assertTrue("--log-level=debug" in args)
+    assertThat(args).contains("--log-level=debug")
   }
 
   @Test
-  fun `with sentryProperties file SENTRY_PROPERTIES is set correctly`() {
+  fun `the extension wins over sentry properties`() {
     val project = createProject()
-    val propertiesFile = project.file("dummy/folder/sentry.properties")
+    val propertiesFile =
+      tempDir.newFile("sentry.properties").apply { writeText("defaults.org=props-org") }
     val task: TaskProvider<TestTask> =
       project.tasks.register("testTask", TestTask::class.java) {
         it.sentryProperties.set(propertiesFile)
+        it.sentryOrganization.set("extension-org")
       }
 
-    task.get().setSentryPropertiesEnv()
+    val env = task.get().cliEnvironment()
 
-    assertEquals(
-      propertiesFile.absolutePath,
-      task.get().environment["SENTRY_PROPERTIES"].toString(),
-    )
-  }
-
-  @Test
-  fun `with sentryAuthToken env variable is set correctly`() {
-    val project = createProject()
-    val task: TaskProvider<TestTask> =
-      project.tasks.register("testTask", TestTask::class.java) { it.sentryAuthToken.set("<token>") }
-
-    task.get().setSentryAuthTokenEnv()
-
-    assertEquals("<token>", task.get().environment["SENTRY_AUTH_TOKEN"].toString())
-  }
-
-  @Test
-  fun `without sentryProperties file SENTRY_PROPERTIES is not set`() {
-    val project = createProject()
-    val task: TaskProvider<TestTask> = project.tasks.register("testTask", TestTask::class.java)
-
-    task.get().setSentryPropertiesEnv()
-
-    assertNull(task.get().environment["SENTRY_PROPERTIES"])
-  }
-
-  @Test
-  fun `with sentryOrganization adds --org`() {
-    val project = createProject()
-    val task: TaskProvider<TestTask> =
-      project.tasks.register("testTask", TestTask::class.java) {
-        it.configureCliPaths(project)
-        it.sentryOrganization.set("dummy-org")
-      }
-
-    val args = task.get().computeCommandLineArgs()
-
-    assertTrue("--org" in args)
-    assertTrue("dummy-org" in args)
-  }
-
-  @Test
-  fun `with sentryProject adds --project`() {
-    val project = createProject()
-    val task: TaskProvider<TestTask> =
-      project.tasks.register("testTask", TestTask::class.java) {
-        it.configureCliPaths(project)
-        it.sentryProject.set("dummy-proj")
-      }
-
-    val args = task.get().computeCommandLineArgs()
-
-    assertTrue("--project" in args)
-    assertTrue("dummy-proj" in args)
-  }
-
-  @Test
-  fun `with sentryUrl --url is set`() {
-    val project = createProject()
-    val task: TaskProvider<TestTask> =
-      project.tasks.register("testTask", TestTask::class.java) {
-        it.configureCliPaths(project)
-        it.sentryUrl.set("https://some-host.sentry.io")
-      }
-
-    val args = task.get().computeCommandLineArgs()
-
-    assertTrue("--url" in args)
-    assertTrue("https://some-host.sentry.io" in args)
+    assertThat(env).containsEntry("SENTRY_ORG", "extension-org")
+    assertThat(env).doesNotContainKey("SENTRY_PROPERTIES")
   }
 
   private fun createProject(): Project {
@@ -137,11 +81,6 @@ class SentryCliExecTaskTest {
       plugins.apply("io.sentry.android.gradle")
       return this
     }
-  }
-
-  private fun SentryCliExecTask.configureCliPaths(project: Project) {
-    cliExecutable.set(project.cliExecutableProvider())
-    buildDirectory.set(project.layout.buildDirectory)
   }
 
   abstract class TestTask : SentryCliExecTask() {

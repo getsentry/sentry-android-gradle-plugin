@@ -66,7 +66,8 @@ abstract class SentryUploadProguardMappingsTask : SentryCliExecTask() {
         firstExistingFile
       }
 
-    args.add("upload-proguard")
+    args.add("proguard")
+    args.add("upload")
     args.add("--uuid")
     args.add(uuid)
     args.add(mappingFile.toString())

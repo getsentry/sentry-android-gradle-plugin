@@ -31,6 +31,7 @@ constructor(private val buildEvents: BuildEventListenerRegistryInternal) : Plugi
     }
 
     val extension = project.extensions.create("sentry", SentryPluginExtension::class.java)
+    project.registerUnpackCliTask()
 
     project.pluginManager.withPlugin("com.android.application") {
       val androidComponentsExt =

@@ -35,6 +35,12 @@ abstract class BaseSentryPluginTest(
   protected open val additionalRootProjectConfig: String = ""
   protected open val additionalBuildClasspath: String = ""
 
+  /**
+   * False declares the repositories in settings with `FAIL_ON_PROJECT_REPOS`, as Android Studio's
+   * project template does, instead of in `allprojects`.
+   */
+  protected open val declareProjectRepositories: Boolean = true
+
   @Before
   fun setup() {
     projectTemplateFolder.copyRecursively(testProjectDir.root)
@@ -43,6 +49,32 @@ abstract class BaseSentryPluginTest(
       PluginUnderTestMetadataReading.readImplementationClasspath()
         .joinToString(separator = ", ") { "\"$it\"" }
         .replace("\\", "/")
+
+    // language=Groovy
+    val repositories =
+      """
+      repositories {
+        maven {
+          url = "${mavenTestRepoPath.absoluteFile.toURI()}"
+        }
+        google()
+        mavenCentral()
+        mavenLocal()
+        maven { url 'https://appboy.github.io/appboy-android-sdk/sdk' }
+        maven { url 'https://pkgs.dev.azure.com/Synerise/AndroidSDK/_packaging/prod/maven/v1' }
+      }
+      """
+    if (!declareProjectRepositories) {
+      File(testProjectDir.root, "settings.gradle")
+        .appendText(
+          """
+          dependencyResolutionManagement {
+            repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+            $repositories
+          }
+          """
+        )
+    }
 
     appBuildFile = File(testProjectDir.root, "app/build.gradle")
     moduleBuildFile = File(testProjectDir.root, "module/build.gradle")
@@ -80,18 +112,7 @@ abstract class BaseSentryPluginTest(
               }
             }
 
-            allprojects {
-              repositories {
-                maven {
-                  url = "${mavenTestRepoPath.absoluteFile.toURI()}"
-                }
-                google()
-                mavenCentral()
-                mavenLocal()
-                maven { url 'https://appboy.github.io/appboy-android-sdk/sdk' }
-                maven { url 'https://pkgs.dev.azure.com/Synerise/AndroidSDK/_packaging/prod/maven/v1' }
-              }
-            }
+            ${if (declareProjectRepositories) "allprojects { $repositories }" else ""}
             subprojects {
               pluginManager.withPlugin('com.android.application') {
                 android {

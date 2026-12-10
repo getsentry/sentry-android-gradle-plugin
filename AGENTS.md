@@ -76,13 +76,21 @@ assertThat(actual).isEqualTo(expected)
 assertThat(list).containsExactly("a", "b").inOrder()
 ```
 
-## Local sentry-cli
+## Local Sentry CLI
 
-To test against a local `sentry-cli`, set `cli.executable` in the target project's
-`sentry.properties`:
+The plugin doesn't bundle the CLI. It resolves the Sentry CLI v4 (`sentry`) archive for the build
+host as the Maven Central dependency `io.sentry:sentry-cli:<version>`, from the project's own
+repositories. Gradle picks the host's variant by the OS, architecture and libc attributes in the
+module's Gradle module metadata. The `unpackSentryCli` task checks it against the SHA-256 pinned in
+`plugin-build/sentry-cli.properties` and unpacks it into `build/sentry/cli/`. Until the pinned
+version is on Maven Central, plugin-build's `stageSentryCli` task stages it in `build/mavenTestRepo`.
+The integration tests run it themselves. Before you build a sample app, run
+`./gradlew -p plugin-build stageSentryCli` once. To test against a local build, set `cli.executable`
+in the target project's `sentry.properties`. It must be a v4 binary, and not named `sentry-cli`: v4
+refuses to run under its v3 name.
 
 ```properties
-cli.executable=/path/to/your/local/sentry-cli
+cli.executable=/path/to/your/local/sentry
 ```
 
 ## Debugging the plugin
