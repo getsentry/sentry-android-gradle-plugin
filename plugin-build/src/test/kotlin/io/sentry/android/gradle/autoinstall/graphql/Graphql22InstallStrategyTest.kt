@@ -79,5 +79,9 @@ class Graphql22InstallStrategyTest {
   }
 
   private class Graphql22InstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    Graphql22InstallStrategy(sentryVersion, logger)
+    Graphql22InstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

@@ -66,5 +66,9 @@ class WarnOnOverrideStrategyTest {
   }
 
   private class WarnOnOverrideStrategyImpl(sentryVersion: String, logger: Logger) :
-    WarnOnOverrideStrategy(sentryVersion, logger)
+    WarnOnOverrideStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

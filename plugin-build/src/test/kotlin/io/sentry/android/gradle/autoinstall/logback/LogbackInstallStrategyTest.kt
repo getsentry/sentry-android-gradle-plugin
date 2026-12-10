@@ -77,5 +77,9 @@ class LogbackInstallStrategyTest {
   }
 
   private class LogbackInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    LogbackInstallStrategy(sentryVersion, logger)
+    LogbackInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

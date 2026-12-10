@@ -1,23 +1,16 @@
 package io.sentry.android.gradle.autoinstall.timber
 
-import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.autoinstall.AbstractInstallStrategy
 import io.sentry.android.gradle.autoinstall.InstallStrategyRegistrar
+import io.sentry.android.gradle.autoinstall.withInstallRule
 import io.sentry.android.gradle.util.SemVer
 import javax.inject.Inject
+import org.gradle.api.artifacts.CacheableRule
 import org.gradle.api.artifacts.dsl.ComponentMetadataHandler
-import org.slf4j.Logger
 
-// @CacheableRule
-abstract class TimberInstallStrategy : AbstractInstallStrategy {
-
-  constructor(sentryVersion: String, logger: Logger) : super(sentryVersion) {
-    this.logger = logger
-  }
-
-  @Suppress("unused") // used by Gradle
-  @Inject // inject is needed to avoid Gradle error
-  constructor(sentryVersion: String) : this(sentryVersion, SentryPlugin.logger)
+@CacheableRule
+abstract class TimberInstallStrategy @Inject constructor(sentryVersion: String) :
+  AbstractInstallStrategy(sentryVersion) {
 
   override val sentryModuleId: String
     get() = SENTRY_TIMBER_ID
@@ -35,9 +28,7 @@ abstract class TimberInstallStrategy : AbstractInstallStrategy {
     private val MIN_SUPPORTED_VERSION = SemVer(4, 6, 0)
 
     override fun register(component: ComponentMetadataHandler, sentryVersion: String) {
-      component.withModule("$TIMBER_GROUP:$TIMBER_ID", TimberInstallStrategy::class.java) {
-        it.params(sentryVersion)
-      }
+      component.withInstallRule<TimberInstallStrategy>("$TIMBER_GROUP:$TIMBER_ID", sentryVersion)
     }
   }
 }

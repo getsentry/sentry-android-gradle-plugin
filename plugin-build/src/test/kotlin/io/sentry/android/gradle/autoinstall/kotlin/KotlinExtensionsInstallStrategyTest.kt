@@ -82,5 +82,9 @@ class KotlinExtensionsInstallStrategyTest {
   }
 
   private class KotlinExtensionsInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    KotlinExtensionsInstallStrategy(sentryVersion, logger)
+    KotlinExtensionsInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

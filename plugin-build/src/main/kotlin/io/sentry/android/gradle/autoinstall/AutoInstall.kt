@@ -97,16 +97,15 @@ private fun Project.installSentrySdk(
   extension: SentryPluginExtension,
 ): String {
   val sentryVersion = sentryDependency.version ?: extension.autoInstallation.sentryVersion.get()
-  return if (!sentryDependency.isInstalled) {
+  if (!sentryDependency.isInstalled) {
     val sentryAndroidDep =
       this.dependencies.create("$SENTRY_GROUP:$sentryArtifactId:$sentryVersion")
     dependencies.add(sentryAndroidDep)
     logger.info { "$sentryArtifactId was successfully installed with version: $sentryVersion" }
-    sentryVersion
   } else {
     logger.info { "$sentryArtifactId won't be installed because it was already installed directly" }
-    sentryVersion
   }
+  return sentryVersion
 }
 
 private data class SentryDependency(val version: String?, val isInstalled: Boolean)
