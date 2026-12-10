@@ -260,14 +260,7 @@ class SentryPluginConfigurationCacheTest :
       run0.output,
     )
 
-    // The plugin downloads the CLI into the Gradle user home, which is GradleRunner's default
-    // test kit directory here.
-    val testKitDir =
-      File(
-        System.getProperty("java.io.tmpdir"),
-        ".gradle-test-kit-${System.getProperty("user.name")}",
-      )
-    File(testKitDir, "caches/sentry-cli").deleteRecursively()
+    File(runner.projectDir, "app/build/sentry/cli").deleteRecursively()
 
     // then it should be recovered on the next run
     val run1 = runner.build()

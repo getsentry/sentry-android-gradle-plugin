@@ -23,7 +23,7 @@ class SentryUploadNativeSymbolsTaskTest {
 
     val args = task.computeCommandLineArgs()
 
-    assertTrue(args.any { it.contains("sentry-cli") })
+    assertTrue(args.any { it.contains("sentry") })
     assertTrue("debug-files" in args)
     assertTrue("upload" in args)
     val path = File(project.buildDir, "intermediates/merged_native_libs/debug").absolutePath

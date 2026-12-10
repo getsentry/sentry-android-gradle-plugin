@@ -121,7 +121,7 @@ pushing a dependency change.
 
 # Overriding the Sentry CLI for local development
 
-The plugin downloads the Sentry CLI v4 binary for the build host on first use and caches it in the Gradle user home. If you want to use a local build of the Sentry CLI for testing integration with the plugin, you can do so by setting the `cli.executable` property in the `sentry.properties` file of the target project. It must be a v4 binary, and not named `sentry-cli`, which v4 refuses to run as.
+The plugin resolves the Sentry CLI v4 binary for the build host as a Gradle dependency. If you want to use a local build of the Sentry CLI for testing integration with the plugin, you can do so by setting the `cli.executable` property in the `sentry.properties` file of the target project. It must be a v4 binary, and not named `sentry-cli`, which v4 refuses to run as.
 
 Example `sentry.properties` file:
 

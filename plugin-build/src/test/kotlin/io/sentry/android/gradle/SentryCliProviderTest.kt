@@ -1,24 +1,16 @@
 package io.sentry.android.gradle
 
 import com.google.common.truth.Truth.assertThat
-import com.sun.net.httpserver.HttpServer
 import io.sentry.BuildConfig
-import io.sentry.android.gradle.SentryCliProvider.downloadCli
 import io.sentry.android.gradle.SentryCliProvider.getCliTarget
 import io.sentry.android.gradle.SentryCliProvider.getSentryPropertiesPath
 import io.sentry.android.gradle.SentryCliProvider.searchCliInPropertiesFile
 import io.sentry.android.gradle.util.SystemPropertyRule
 import io.sentry.android.gradle.util.WithSystemProperty
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.net.InetSocketAddress
-import java.security.MessageDigest
 import java.util.Properties
-import java.util.zip.GZIPOutputStream
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Rule
@@ -181,69 +173,25 @@ class SentryCliProviderTest {
   }
 
   @Test
-  fun `downloadCli unpacks the binary when its checksum matches`() {
-    val destination = File(testProjectDir.root, "cache/sentry-linux-x64")
-    val compressed = gzip("#!/bin/sh".toByteArray())
-    val checksums = Properties().apply { setProperty("sentry-linux-x64.gz", sha256(compressed)) }
+  fun `the CLI archive resolves from the CDN repository in the buildscript`() {
+    val project = ProjectBuilder.builder().build()
 
-    withCdn(compressed) { baseUrl -> downloadCli("linux-x64", destination, baseUrl, checksums) }
+    val dependency = project.cliArchive("linux-x64").dependencies.single()
 
-    assertThat(destination.readText()).isEqualTo("#!/bin/sh")
-    assertThat(destination.canExecute()).isTrue()
-    assertThat(destination.parentFile.list()).asList().containsExactly("sentry-linux-x64")
+    assertThat("${dependency.group}:${dependency.name}:${dependency.version}")
+      .isEqualTo("io.sentry:sentry-cli:${BuildConfig.CliVersion}")
+    assertThat(project.buildscript.repositories.names).containsExactly("SentryCli")
+    assertThat(project.repositories).isEmpty()
   }
 
   @Test
-  fun `downloadCli rejects a binary whose checksum is not pinned`() {
-    val destination = File(testProjectDir.root, "cache/sentry-linux-x64")
+  fun `the CLI repository is registered once`() {
+    val project = ProjectBuilder.builder().build()
 
-    withCdn(gzip("not the CLI".toByteArray())) { baseUrl ->
-      val error =
-        assertFailsWith<GradleException> { downloadCli("linux-x64", destination, baseUrl) }
-      assertThat(error).hasMessageThat().contains("SHA-256")
-    }
-    assertThat(destination.exists()).isFalse()
-    assertThat(destination.parentFile.list()).isEmpty()
-  }
+    project.cliArchive("linux-x64")
+    project.cliArchive("linux-x64")
 
-  @Test
-  fun `downloadCli explains how to use a local CLI when the download fails`() {
-    val destination = File(testProjectDir.root, "cache/sentry-linux-x64")
-
-    withCdn(response = null) { baseUrl ->
-      val error =
-        assertFailsWith<GradleException> { downloadCli("linux-x64", destination, baseUrl) }
-      assertThat(error).hasMessageThat().contains("cli.executable")
-    }
-    assertThat(destination.exists()).isFalse()
-  }
-
-  private fun sha256(content: ByteArray): String =
-    MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
-
-  private fun gzip(content: ByteArray): ByteArray =
-    ByteArrayOutputStream()
-      .also { out -> GZIPOutputStream(out).use { it.write(content) } }
-      .toByteArray()
-
-  /** Serves [response] for the linux-x64 asset, or a 404 when it is null. */
-  private fun withCdn(response: ByteArray?, block: (String) -> Unit) {
-    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    server.createContext("/${BuildConfig.CliVersion}/sentry-linux-x64.gz") { exchange ->
-      if (response == null) {
-        exchange.sendResponseHeaders(404, -1)
-      } else {
-        exchange.sendResponseHeaders(200, response.size.toLong())
-        exchange.responseBody.use { it.write(response) }
-      }
-      exchange.close()
-    }
-    server.start()
-    try {
-      block("http://127.0.0.1:${server.address.port}")
-    } finally {
-      server.stop(0)
-    }
+    assertThat(project.buildscript.repositories.names).containsExactly("SentryCli")
   }
 
   companion object {

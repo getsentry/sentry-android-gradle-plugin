@@ -41,7 +41,7 @@ class SentryUploadProguardMappingTaskTest {
 
     val args = task.get().computeCommandLineArgs()
 
-    assertTrue(args.any { it.contains("sentry-cli") })
+    assertTrue(args.any { it.contains("sentry") })
     assertTrue("proguard" in args)
     assertTrue("--uuid" in args)
     assertTrue(randomUuid.toString() in args)
@@ -69,7 +69,7 @@ class SentryUploadProguardMappingTaskTest {
 
     val args = task.get().computeCommandLineArgs()
 
-    assertTrue(args.any { it.contains("sentry-cli") })
+    assertTrue(args.any { it.contains("sentry") })
     assertTrue("proguard" in args)
     assertTrue("--uuid" in args)
     assertTrue(randomUuid.toString() in args)

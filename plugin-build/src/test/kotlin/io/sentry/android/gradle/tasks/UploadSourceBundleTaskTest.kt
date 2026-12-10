@@ -31,7 +31,7 @@ class UploadSourceBundleTaskTest {
 
     val args = task.get().computeCommandLineArgs()
 
-    assertTrue(args.any { it.contains("sentry-cli") })
+    assertTrue(args.any { it.contains("sentry") })
     assertTrue("debug-files" in args)
     assertTrue("upload" in args)
     assertTrue("--type=jvm" in args)

@@ -78,11 +78,13 @@ assertThat(list).containsExactly("a", "b").inOrder()
 
 ## Local Sentry CLI
 
-The plugin doesn't bundle the CLI: on first use it downloads the Sentry CLI v4 (`sentry`) binary
-for the build host, pinned with SHA-256 in `plugin-build/sentry-cli.properties`, into
-`<Gradle user home>/caches/sentry-cli/`. To test against a local build, set `cli.executable` in
-the target project's `sentry.properties`. It must be a v4 binary, and not named `sentry-cli`:
-v4 refuses to run under its v3 name.
+The plugin doesn't bundle the CLI. It resolves the Sentry CLI v4 (`sentry`) archive for the build
+host as the dependency `io.sentry:sentry-cli:<version>:<target>@gz` from an Ivy repository on
+`downloads.sentry-cdn.com`, added to the project's buildscript repositories. The
+`unpackSentryCli` task checks it against the SHA-256 pinned in `plugin-build/sentry-cli.properties`
+and unpacks it into `build/sentry/cli/`. To test against a local build, set `cli.executable` in the
+target project's `sentry.properties`. It must be a v4 binary, and not named `sentry-cli`: v4
+refuses to run under its v3 name.
 
 ```properties
 cli.executable=/path/to/your/local/sentry

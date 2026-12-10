@@ -21,7 +21,7 @@ class SentryUploadSnapshotsTaskTest {
 
     val args = task.computeCommandLineArgs()
 
-    assertTrue(args.any { it.contains("sentry-cli") })
+    assertTrue(args.any { it.contains("sentry") })
     assertTrue("snapshots" in args)
     assertTrue("upload" in args)
     assertTrue("--app-id" in args)

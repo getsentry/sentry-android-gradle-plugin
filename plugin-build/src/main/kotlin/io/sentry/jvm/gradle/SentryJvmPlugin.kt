@@ -4,6 +4,7 @@ import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.SentryTasksProvider
 import io.sentry.android.gradle.autoinstall.installDependencies
 import io.sentry.android.gradle.extensions.SentryPluginExtension
+import io.sentry.android.gradle.registerUnpackCliTask
 import io.sentry.android.gradle.sourcecontext.OutputPaths
 import io.sentry.android.gradle.sourcecontext.SourceContext
 import io.sentry.android.gradle.tasks.SentryGenerateDebugMetaPropertiesTask
@@ -35,6 +36,7 @@ constructor(private val buildEvents: BuildEventListenerRegistryInternal) : Plugi
 
   override fun apply(project: Project) {
     val extension = project.extensions.create("sentry", SentryPluginExtension::class.java)
+    project.registerUnpackCliTask()
 
     project.pluginManager.withPlugin("org.gradle.java") {
       if (configuredForJavaProject.getAndSet(true)) {

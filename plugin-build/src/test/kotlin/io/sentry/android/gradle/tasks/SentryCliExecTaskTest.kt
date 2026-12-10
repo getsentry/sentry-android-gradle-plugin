@@ -1,7 +1,6 @@
 package io.sentry.android.gradle.tasks
 
 import com.google.common.truth.Truth.assertThat
-import io.sentry.BuildConfig
 import io.sentry.android.gradle.SentryCliProvider
 import io.sentry.android.gradle.cliExecutableProvider
 import io.sentry.android.gradle.util.asSentryCliExec
@@ -18,19 +17,31 @@ class SentryCliExecTaskTest {
   @get:Rule val tempDir = TemporaryFolder()
 
   @Test
-  fun `cli path points into the Gradle user home cache`() {
+  fun `the CLI comes from the unpack task`() {
     val project = createProject()
 
     val task: TaskProvider<TestTask> =
       project.tasks.register("testTask", TestTask::class.java) { it.asSentryCliExec() }
 
-    val cli = File(task.get().computeCommandLineArgs().first { "sentry-cli" in it })
+    val cli = File(task.get().computeCommandLineArgs().last())
 
-    assertThat(cli.parentFile)
-      .isEqualTo(
-        File(project.gradle.gradleUserHomeDir, "caches/sentry-cli/${BuildConfig.CliVersion}")
-      )
-    assertThat(cli.name).isEqualTo("sentry-${SentryCliProvider.getCliTarget()}")
+    assertThat(cli).isEqualTo(project.file("build/sentry/cli/${cli.name}"))
+    assertThat(task.get().cliFile.buildDependencies.getDependencies(task.get()).map { it.name })
+      .containsExactly(SentryCliProvider.UNPACK_TASK_NAME)
+  }
+
+  @Test
+  fun `cli executable from sentry properties replaces the resolved CLI`() {
+    val project = createProject()
+    val cli = tempDir.newFile("sentry")
+    project.file("sentry.properties").writeText("cli.executable=${cli.absolutePath}")
+
+    val task: TaskProvider<TestTask> =
+      project.tasks.register("testTask", TestTask::class.java) { it.asSentryCliExec() }
+
+    assertThat(task.get().computeCommandLineArgs().last()).isEqualTo(cli.absolutePath)
+    assertThat(task.get().cliFile.files).containsExactly(cli)
+    assertThat(task.get().cliFile.buildDependencies.getDependencies(task.get())).isEmpty()
   }
 
   @Test

@@ -1,7 +1,6 @@
 package io.sentry.android.gradle.integration
 
 import io.sentry.BuildConfig
-import io.sentry.android.gradle.SentryCliProvider
 import io.sentry.android.gradle.util.GradleVersions
 import io.sentry.android.gradle.util.SkipOnForksRule
 import io.sentry.android.gradle.verifySourceBundleContents
@@ -9,12 +8,9 @@ import io.sentry.android.gradle.withDummyCustomFile
 import io.sentry.android.gradle.withDummyJavaFile
 import io.sentry.android.gradle.withDummyKtFile
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.gradle.api.file.DirectoryProperty
-import org.gradle.testfixtures.ProjectBuilder
+import org.gradle.testkit.runner.TaskOutcome.FROM_CACHE
 import org.gradle.testkit.runner.TaskOutcome.SKIPPED
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
@@ -295,17 +291,52 @@ class SentryPluginSourceContextTest :
   }
 
   @Test
+  fun `bundleSources is loaded from the build cache in a checkout at another path`() {
+    appBuildFile.writeText(
+      // language=Groovy
+      """
+            plugins {
+              id "com.android.application"
+              id "io.sentry.android.gradle"
+            }
+
+            android {
+              namespace 'com.example'
+
+              buildFeatures {
+                buildConfig false
+              }
+            }
+
+            sentry {
+              includeSourceContext = true
+              autoUploadSourceContext = false
+              autoUploadProguardMapping = false
+              org = "sentry-sdks"
+              projectName = "sentry-android"
+            }
+            """
+        .trimIndent()
+    )
+    testProjectDir.withDummyKtFile()
+    val buildCacheDir = testProjectDir.newFolder("build-cache").absolutePath.replace("\\", "/")
+    File(testProjectDir.root, "settings.gradle")
+      .appendText("\nbuildCache { local { directory = file('$buildCacheDir') } }\n")
+    val otherCheckout = testProjectDir.newFolder("other-checkout")
+    testProjectDir.root
+      .listFiles()!!
+      .filter { it.name != "build-cache" && it.name != "other-checkout" }
+      .forEach { it.copyRecursively(File(otherCheckout, it.name)) }
+
+    val first = runner.appendArguments("--build-cache", "app:sentryBundleSourcesRelease").build()
+    val second = runner.withProjectDir(otherCheckout).build()
+
+    assertEquals(SUCCESS, first.task(":app:sentryBundleSourcesRelease")?.outcome)
+    assertEquals(FROM_CACHE, second.task(":app:sentryBundleSourcesRelease")?.outcome)
+  }
+
+  @Test
   fun `uploadSourceBundle task is up-to-date on subsequent builds`() {
-    val helperProject = ProjectBuilder.builder().build()
-    fun dirProp(f: File): DirectoryProperty =
-      helperProject.objects.directoryProperty().apply { set(f) }
-    val cliCacheDir = dirProp(File("build/sentry-cli"))
-    val sentryCli =
-      SentryCliProvider.getSentryCliPath(dirProp(File("")), dirProp(File("")), cliCacheDir)
-    SentryCliProvider.maybeDownloadCli(cliCacheDir, sentryCli)
-
-    sentryPropertiesFile.writeText("cli.executable=$sentryCli")
-
     runner.appendArguments("app:assembleRelease")
     appBuildFile.writeText(
       // language=Groovy
@@ -355,16 +386,6 @@ class SentryPluginSourceContextTest :
 
   @Test
   fun `uploadSourceBundle task is not up-to-date on subsequent builds if cli path changes`() {
-    val helperProject = ProjectBuilder.builder().build()
-    fun dirProp(f: File): DirectoryProperty =
-      helperProject.objects.directoryProperty().apply { set(f) }
-    val cliCacheDir = dirProp(File("build/sentry-cli"))
-    val sentryCli =
-      SentryCliProvider.getSentryCliPath(dirProp(File("")), dirProp(File("")), cliCacheDir)
-    SentryCliProvider.maybeDownloadCli(cliCacheDir, sentryCli)
-
-    sentryPropertiesFile.writeText("cli.executable=$sentryCli")
-
     runner.appendArguments("app:assembleRelease")
     appBuildFile.writeText(
       // language=Groovy
@@ -403,14 +424,12 @@ class SentryPluginSourceContextTest :
 
     val firstBuild = runner.build()
 
-    val tempDir = Files.createTempDirectory("sentry-test")
+    val resolvedCli = File(testProjectDir.root, "app/build/sentry/cli").listFiles()!!.single()
     // Sentry CLI v4 refuses to run under its v3 name, sentry-cli.
-    val newCliPath = tempDir.resolve("sentry")
-    Files.copy(Path.of(sentryCli), newCliPath)
-    newCliPath.toFile().deleteOnExit()
-    tempDir.toFile().deleteOnExit()
-
-    sentryPropertiesFile.writeText("cli.executable=$newCliPath")
+    val movedCli = File(testProjectDir.newFolder(), resolvedCli.name)
+    resolvedCli.copyTo(movedCli)
+    movedCli.setExecutable(true)
+    sentryPropertiesFile.writeText("cli.executable=${movedCli.absolutePath}")
 
     val subsequentBuild = runner.build()
 

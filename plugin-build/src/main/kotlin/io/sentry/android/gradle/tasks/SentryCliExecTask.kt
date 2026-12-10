@@ -1,17 +1,18 @@
 package io.sentry.android.gradle.tasks
 
-import io.sentry.android.gradle.SentryCliProvider
 import io.sentry.android.gradle.telemetry.SentryTelemetryService
 import io.sentry.android.gradle.util.SentryCliEnv
 import io.sentry.android.gradle.util.info
 import io.sentry.android.gradle.util.setSentryPipelineEnv
 import org.apache.tools.ant.taskdefs.condition.Os
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.PathSensitive
@@ -38,14 +39,17 @@ abstract class SentryCliExecTask : Exec() {
 
   @get:Internal abstract val sentryTelemetryService: Property<SentryTelemetryService>
 
-  @get:Input abstract val cliExecutable: Property<String>
+  /** `cli.executable` from `sentry.properties`, which replaces the CLI that the plugin resolves. */
+  @get:Internal @get:Optional abstract val cliExecutable: Property<String>
 
-  @get:Internal abstract val cliCacheDirectory: DirectoryProperty
+  /** The CLI binary, so that a task's cache key depends on its content but not its path. */
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.NONE)
+  abstract val cliFile: ConfigurableFileCollection
 
   @get:Internal abstract val buildDirectory: DirectoryProperty
 
   override fun exec() {
-    SentryCliProvider.maybeDownloadCli(cliCacheDirectory, cliExecutable.get())
     computeCommandLineArgs().let {
       commandLine(it)
       logger.info { "cli args: $it" }
@@ -65,7 +69,7 @@ abstract class SentryCliExecTask : Exec() {
       args.add(1, "/c")
     }
 
-    args.add(cliExecutable.get())
+    args.add(cliExecutable.orNull ?: cliFile.files.singleOrNull()?.absolutePath ?: "sentry")
     if (debug.getOrElse(false)) {
       args.add("--log-level=debug")
     }

@@ -38,7 +38,7 @@ class BundleSourcesTaskTest {
 
     val args = task.get().computeCommandLineArgs()
 
-    assertThat(args.first()).contains("sentry-cli")
+    assertThat(args.first()).contains("sentry")
     assertThat(args).contains("debug-files")
     assertThat(args).contains("bundle-jvm")
     assertThat(args).contains(sourceDir.absolutePath)

@@ -5,69 +5,38 @@ package io.sentry.android.gradle
 import io.sentry.BuildConfig
 import io.sentry.android.gradle.SentryCliValueSource.Params
 import io.sentry.android.gradle.SentryPlugin.Companion.logger
+import io.sentry.android.gradle.tasks.SentryUnpackCliTask
 import io.sentry.android.gradle.util.GradleVersions
 import io.sentry.android.gradle.util.SentryCliEnv
 import io.sentry.android.gradle.util.error
 import io.sentry.android.gradle.util.info
 import java.io.File
 import java.io.FileInputStream
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URI
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
-import java.security.DigestInputStream
-import java.security.MessageDigest
 import java.util.Locale
 import java.util.Properties
 import java.util.concurrent.TimeUnit
-import java.util.zip.GZIPInputStream
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.TaskProvider
 
 internal object SentryCliProvider {
 
-  internal const val CLI_DOWNLOAD_URL = "https://downloads.sentry-cdn.com/sentry-cli"
-  private const val CONNECT_TIMEOUT_MS = 30_000
-  private const val READ_TIMEOUT_MS = 60_000
-
-  /**
-   * Return the Sentry CLI executable path to use for the given project: `cli.executable` from a
-   * `sentry.properties` file, or else the path that the CLI for this host is downloaded to. The
-   * download itself happens later, in [maybeDownloadCli], when a task runs.
-   */
-  @JvmStatic
-  fun getSentryCliPath(
-    projectDir: DirectoryProperty,
-    rootDir: DirectoryProperty,
-    cliCacheDir: DirectoryProperty,
-  ): String {
-    searchCliInPropertiesFile(projectDir, rootDir)?.let {
-      logger.info { "Using cli.executable from sentry.properties: $it" }
-      return it
-    }
-
-    val target = getCliTarget()
-    if (target != null) {
-      return getCliDownloadPath(cliCacheDir, target).absolutePath
-    }
-
-    logger.error {
-      "Sentry CLI ${BuildConfig.CliVersion} has no build for " +
-        "${System.getProperty("os.name")} ${System.getProperty("os.arch")}. Falling back to " +
-        "invoking `sentry` from the PATH. Set cli.executable in sentry.properties to use another " +
-        "Sentry CLI v4 binary."
-    }
-    return "sentry"
-  }
+  internal const val CLI_REPOSITORY_NAME = "SentryCli"
+  internal const val CLI_REPOSITORY_URL = "https://downloads.sentry-cdn.com/sentry-cli"
+  internal const val CLI_GROUP = "io.sentry"
+  internal const val CLI_MODULE = "sentry-cli"
+  internal const val UNPACK_TASK_NAME = "unpackSentryCli"
 
   internal fun getSentryPropertiesPath(
     projectDir: DirectoryProperty,
@@ -112,99 +81,83 @@ internal object SentryCliProvider {
   private fun isMusl(libDir: File): Boolean =
     libDir.listFiles()?.any { it.name.startsWith("ld-musl-") } == true
 
-  internal fun getCliDownloadPath(cliCacheDir: DirectoryProperty, target: String): File =
-    cliCacheDir.get().dir(BuildConfig.CliVersion).file("sentry-$target").asFile
+  /** The SHA-256 that this plugin pins for the CLI archive of [target]. */
+  internal fun getCliChecksum(target: String): String =
+    Properties()
+      .apply {
+        SentryCliProvider::class.java.getResourceAsStream("sentry-cli.properties")?.use(::load)
+      }
+      .getProperty("sentry-$target.gz")
+      ?: throw GradleException("No checksum for Sentry CLI asset sentry-$target.gz")
 
   /**
-   * Downloads the Sentry CLI to [cliPath] if it is the download path for this host and nothing is
-   * there yet.
+   * Registers the repository that serves the CLI archives. It goes in the buildscript repositories,
+   * which `dependencyResolutionManagement` in settings doesn't govern, so the project keeps the
+   * repositories it resolves its own dependencies from.
    */
-  @Synchronized
-  internal fun maybeDownloadCli(cliCacheDir: DirectoryProperty, cliPath: String) {
-    val target = getCliTarget() ?: return
-    val cli = getCliDownloadPath(cliCacheDir, target)
-    if (cli.absolutePath == File(cliPath).absolutePath && !cli.exists()) {
-      downloadCli(target, cli)
+  internal fun addCliRepository(repositories: RepositoryHandler) {
+    if (repositories.findByName(CLI_REPOSITORY_NAME) != null) {
+      return
     }
-  }
-
-  internal fun downloadCli(
-    target: String,
-    destination: File,
-    baseUrl: String = CLI_DOWNLOAD_URL,
-    checksums: Properties = cliChecksums(),
-  ) {
-    val asset = "sentry-$target.gz"
-    val expectedChecksum =
-      checksums.getProperty(asset)
-        ?: throw GradleException("No checksum for Sentry CLI asset $asset")
-    val url = "$baseUrl/${BuildConfig.CliVersion}/$asset"
-    val dir = destination.parentFile
-    if (!dir.mkdirs() && !dir.isDirectory) {
-      throw GradleException("Could not create the Sentry CLI cache directory $dir")
-    }
-
-    logger.lifecycle("Downloading Sentry CLI ${BuildConfig.CliVersion} from $url")
-    val compressed = File.createTempFile("sentry-$target", ".gz.tmp", dir)
-    val binary = File.createTempFile("sentry-$target", ".tmp", dir)
-    try {
-      val checksum =
-        try {
-          fetch(url, compressed)
-        } catch (e: IOException) {
-          throw GradleException(
-            "Failed to download Sentry CLI ${BuildConfig.CliVersion} from $url: ${e.message}. " +
-              "To use a Sentry CLI v4 binary that is already on this machine, set " +
-              "cli.executable in sentry.properties.",
-            e,
-          )
-        }
-      if (!checksum.equals(expectedChecksum, ignoreCase = true)) {
-        throw GradleException(
-          "The Sentry CLI downloaded from $url has SHA-256 $checksum, expected $expectedChecksum"
-        )
-      }
-      GZIPInputStream(compressed.inputStream()).use { input ->
-        binary.outputStream().use { output -> input.copyTo(output) }
-      }
-      binary.setExecutable(true)
-      try {
-        Files.move(binary.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
-      } catch (e: IOException) {
-        // Another build process may have finished the same download first.
-        if (!destination.exists()) {
-          throw e
+    repositories.exclusiveContent { content ->
+      content.forRepository {
+        repositories.ivy { repo ->
+          repo.name = CLI_REPOSITORY_NAME
+          repo.setUrl(CLI_REPOSITORY_URL)
+          repo.patternLayout { it.artifact("[revision]/sentry-[classifier].[ext]") }
+          repo.metadataSources { it.artifact() }
         }
       }
-    } finally {
-      compressed.delete()
-      binary.delete()
+      content.filter { it.includeModule(CLI_GROUP, CLI_MODULE) }
     }
   }
+}
 
-  private fun cliChecksums(): Properties =
-    Properties().apply {
-      SentryCliProvider::class.java.getResourceAsStream("sentry-cli.properties")?.use(::load)
-    }
+/** Resolves the CLI archive for [target] as a dependency of this project's buildscript. */
+internal fun Project.cliArchive(target: String): Configuration {
+  SentryCliProvider.addCliRepository(buildscript.repositories)
+  return buildscript.configurations.detachedConfiguration(
+    buildscript.dependencies.create(
+      "${SentryCliProvider.CLI_GROUP}:${SentryCliProvider.CLI_MODULE}:" +
+        "${BuildConfig.CliVersion}:$target@gz"
+    )
+  )
+}
 
-  /** Downloads [url] to [destination] and returns the SHA-256 of what it wrote, in hex. */
-  private fun fetch(url: String, destination: File): String {
-    val connection = URI(url).toURL().openConnection() as HttpURLConnection
-    connection.connectTimeout = CONNECT_TIMEOUT_MS
-    connection.readTimeout = READ_TIMEOUT_MS
-    try {
-      if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-        throw IOException("HTTP ${connection.responseCode}")
-      }
-      val digest = MessageDigest.getInstance("SHA-256")
-      DigestInputStream(connection.inputStream, digest).use { input ->
-        destination.outputStream().use { output -> input.copyTo(output) }
-      }
-      return digest.digest().joinToString("") { "%02x".format(it) }
-    } finally {
-      connection.disconnect()
-    }
+/** Where [SentryUnpackCliTask] puts the CLI binary for this host. */
+internal fun Project.unpackedCliFile(target: String): Provider<RegularFile> =
+  layout.buildDirectory.file(
+    if (target.endsWith(".exe")) "sentry/cli/sentry.exe" else "sentry/cli/sentry"
+  )
+
+/** Registers the task that unpacks the CLI binary for this host, if the CLI has a build for it. */
+internal fun Project.registerUnpackCliTask() {
+  val target = SentryCliProvider.getCliTarget() ?: return
+  if (SentryCliProvider.UNPACK_TASK_NAME in tasks.names) {
+    return
   }
+  tasks.register(SentryCliProvider.UNPACK_TASK_NAME, SentryUnpackCliTask::class.java) {
+    it.archive.from(cliArchive(target))
+    it.archiveChecksum.set(SentryCliProvider.getCliChecksum(target))
+    it.cliFile.set(unpackedCliFile(target))
+  }
+}
+
+/**
+ * The task that [registerUnpackCliTask] registered, or null when the CLI has no build for this
+ * host.
+ */
+internal fun Project.unpackCliTask(): TaskProvider<SentryUnpackCliTask>? {
+  if (SentryCliProvider.UNPACK_TASK_NAME in tasks.names) {
+    return tasks.named(SentryCliProvider.UNPACK_TASK_NAME, SentryUnpackCliTask::class.java)
+  }
+  logger.error {
+    "Sentry CLI ${BuildConfig.CliVersion} has no build for " +
+      "${System.getProperty("os.name")} ${System.getProperty("os.arch")}. Falling back to " +
+      "invoking `sentry` from the PATH. Set cli.executable in sentry.properties to use another " +
+      "Sentry CLI v4 binary."
+  }
+  return null
 }
 
 abstract class SentryCliValueSource : ValueSource<String, Params> {
@@ -212,31 +165,26 @@ abstract class SentryCliValueSource : ValueSource<String, Params> {
     @get:Input val projectDir: DirectoryProperty
 
     @get:Input val rootProjDir: DirectoryProperty
-
-    @get:Input val cliCacheDir: DirectoryProperty
   }
 
   override fun obtain(): String? {
-    return SentryCliProvider.getSentryCliPath(
-      parameters.projectDir,
-      parameters.rootProjDir,
-      parameters.cliCacheDir,
-    )
+    return SentryCliProvider.searchCliInPropertiesFile(
+        parameters.projectDir,
+        parameters.rootProjDir,
+      )
+      ?.also { logger.info { "Using cli.executable from sentry.properties: $it" } }
   }
 }
 
+/** `cli.executable` from the project's `sentry.properties`, if it sets one. */
 fun Project.cliExecutableProvider(): Provider<String> {
   // config-cache compatible way to retrieve the cli path, it properly gets invalidated when
   // e.g. switching branches
   return providers.of(SentryCliValueSource::class.java) {
     it.parameters.projectDir.set(layout.projectDirectory)
     it.parameters.rootProjDir.set(getIsolatedRootProjectDir())
-    it.parameters.cliCacheDir.set(cliCacheDir())
   }
 }
-
-/** Downloaded CLIs are shared by every build of this Gradle user home. */
-internal fun Project.cliCacheDir(): File = File(gradle.gradleUserHomeDir, "caches/sentry-cli")
 
 private fun Project.getIsolatedRootProjectDir(): Directory {
   return if (GradleVersions.CURRENT >= GradleVersions.VERSION_8_8) {
@@ -257,7 +205,7 @@ abstract class SentryOrgValueSource : ValueSource<String, SentryOrgValueSource.P
 
     @get:Input val rootProjDir: DirectoryProperty
 
-    @get:Input val cliCacheDir: DirectoryProperty
+    @get:Input @get:Optional val unpackedCliPath: Property<String>
 
     @get:Input @get:Optional val url: Property<String>
 
@@ -268,16 +216,12 @@ abstract class SentryOrgValueSource : ValueSource<String, SentryOrgValueSource.P
 
   override fun obtain(): String? {
     return try {
+      // Tasks that never run the CLI also look up the org, so this only uses a CLI that a task
+      // already unpacked and never resolves one.
       val cliPath =
-        SentryCliProvider.getSentryCliPath(
-          parameters.projectDir,
-          parameters.rootProjDir,
-          parameters.cliCacheDir,
-        )
-      // Tasks that never run the CLI also look up the org, so this doesn't download the CLI.
-      if (File(cliPath).isAbsolute && !File(cliPath).exists()) {
-        return null
-      }
+        SentryCliProvider.searchCliInPropertiesFile(parameters.projectDir, parameters.rootProjDir)
+          ?: parameters.unpackedCliPath.orNull?.takeIf { File(it).exists() }
+          ?: return null
 
       val processBuilder =
         ProcessBuilder(cliPath, "--log-level=error", "info", "--no-defaults")
@@ -329,7 +273,9 @@ fun Project.defaultOrgProvider(
   return providers.of(SentryOrgValueSource::class.java) {
     it.parameters.projectDir.set(layout.projectDirectory)
     it.parameters.rootProjDir.set(getIsolatedRootProjectDir())
-    it.parameters.cliCacheDir.set(cliCacheDir())
+    SentryCliProvider.getCliTarget()?.let { target ->
+      it.parameters.unpackedCliPath.set(unpackedCliFile(target).map { file -> file.asFile.path })
+    }
     url?.let { value -> it.parameters.url.set(value) }
     authToken?.let { value -> it.parameters.authToken.set(value) }
     propertiesFilePath?.let { value -> it.parameters.propertiesFilePath.set(value) }

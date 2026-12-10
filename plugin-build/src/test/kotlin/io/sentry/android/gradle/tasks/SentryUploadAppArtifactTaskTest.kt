@@ -36,7 +36,7 @@ class SentryUploadAppArtifactTaskTest {
 
     val args = task.get().computeCommandLineArgs()
 
-    assertThat(args.first()).contains("sentry-cli")
+    assertThat(args.first()).contains("sentry")
     assertThat(args).contains("build")
     assertThat(args).contains("upload")
     assertThatStrings(args).containsEndingWith(dummyApkName)
@@ -55,7 +55,7 @@ class SentryUploadAppArtifactTaskTest {
 
     val args = task.get().computeCommandLineArgs()
 
-    assertThat(args.first()).contains("sentry-cli")
+    assertThat(args.first()).contains("sentry")
     assertThat(args).contains("build")
     assertThat(args).contains("upload")
     assertThatStrings(args).containsEndingWith(dummyAabName)
