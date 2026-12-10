@@ -3,6 +3,7 @@ package io.sentry.android.gradle.telemetry
 import com.google.common.truth.Truth.assertThat
 import io.sentry.BuildConfig
 import io.sentry.android.gradle.extensions.SentryPluginExtension
+import io.sentry.android.gradle.util.SemVer
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.gradle.testfixtures.ProjectBuilder
@@ -51,5 +52,33 @@ class SentryTelemetryServiceTest {
     val params = SentryTelemetryService.createParameters(project, null, extension, null, "test")
 
     assertTrue(params.saas == false)
+  }
+
+  @Test
+  fun `createParameters populates AGP_VERSION tag when agpVersion is provided`() {
+    val project = ProjectBuilder.builder().withProjectDir(testProjectDir.root).build()
+    val extension = project.extensions.create("sentry", SentryPluginExtension::class.java)
+
+    val params =
+      SentryTelemetryService.createParameters(
+        project,
+        null,
+        extension,
+        null,
+        "test",
+        agpVersion = SemVer(8, 11, 1),
+      )
+
+    assertThat(params.extraTags["AGP_VERSION"]).isEqualTo("8.11.1")
+  }
+
+  @Test
+  fun `createParameters omits AGP_VERSION tag when agpVersion is null`() {
+    val project = ProjectBuilder.builder().withProjectDir(testProjectDir.root).build()
+    val extension = project.extensions.create("sentry", SentryPluginExtension::class.java)
+
+    val params = SentryTelemetryService.createParameters(project, null, extension, null, "test")
+
+    assertThat(params.extraTags).doesNotContainKey("AGP_VERSION")
   }
 }

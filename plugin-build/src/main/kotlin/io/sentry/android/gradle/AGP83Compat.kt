@@ -6,6 +6,7 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.Variant
 import io.sentry.android.gradle.tasks.SentryGenerateProguardUuidTask
 import io.sentry.android.gradle.util.AgpVersions
+import io.sentry.android.gradle.util.SemVer
 import io.sentry.gradle.common.SentryVariant
 import org.gradle.api.Project
 import org.gradle.api.tasks.TaskProvider
@@ -16,8 +17,12 @@ import org.gradle.api.tasks.TaskProvider
  * On AGP 8.3+ this prefers [AndroidVariant83], which reads [Variant.debuggable] via the public API,
  * so it stays correct when AGP analytics wraps the variant (see `Variant.unwrapImpl`).
  */
-internal fun Variant.toSentryVariant(): SentryVariant =
-  if (AgpVersions.isAGP83) AndroidVariant83(this) else AndroidVariant74(this)
+internal fun Variant.toSentryVariant(agpVersion: SemVer): SentryVariant =
+  if (agpVersion >= AgpVersions.VERSION_8_3_0) {
+    AndroidVariant83(this, AndroidVariant74(this, agpVersion))
+  } else {
+    AndroidVariant74(this, agpVersion)
+  }
 
 /**
  * Compatibility layer for AGP 8.3+.
@@ -25,10 +30,8 @@ internal fun Variant.toSentryVariant(): SentryVariant =
  * This class provides access to the `toListenTo` API, which was introduced in AGP 8.3. It allows
  * proper task wiring for artifacts without forcing their production.
  */
-data class AndroidVariant83(
-  private val variant: Variant,
-  private val delegate: SentryVariant = AndroidVariant74(variant),
-) : SentryVariant by delegate {
+data class AndroidVariant83(private val variant: Variant, private val delegate: SentryVariant) :
+  SentryVariant by delegate {
 
   override val isDebuggable: Boolean = variant.debuggable
 

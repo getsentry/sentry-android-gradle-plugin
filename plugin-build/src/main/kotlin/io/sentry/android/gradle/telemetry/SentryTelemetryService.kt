@@ -18,7 +18,7 @@ import io.sentry.android.gradle.SentryPlugin.Companion.logger
 import io.sentry.android.gradle.SentryPropertiesFileProvider
 import io.sentry.android.gradle.defaultOrgProvider
 import io.sentry.android.gradle.extensions.SentryPluginExtension
-import io.sentry.android.gradle.util.AgpVersions
+import io.sentry.android.gradle.util.SemVer
 import io.sentry.android.gradle.util.SentryCliException
 import io.sentry.android.gradle.util.error
 import io.sentry.android.gradle.util.getBuildServiceName
@@ -90,9 +90,6 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
 
             startParameters.extraTags.forEach { (key, value) -> options.setTag(key, value) }
 
-            try {
-              options.setTag("AGP_VERSION", AgpVersions.CURRENT.toString())
-            } catch (t: Throwable) {}
             kotlinPluginVersion()?.let { options.setTag("KGP_VERSION", it) }
           }
         }
@@ -262,8 +259,9 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
       extension: SentryPluginExtension,
       sentryOrg: String?,
       buildType: String,
+      agpVersion: SemVer? = null,
     ): SentryTelemetryServiceParams {
-      val tags = extraTagsFromExtension(project, extension)
+      val tags = extraTagsFromExtension(project, extension, agpVersion)
       val org = sentryOrg ?: extension.org.orNull
 
       return SentryTelemetryServiceParams(
@@ -304,6 +302,7 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
     private fun extraTagsFromExtension(
       project: Project,
       extension: SentryPluginExtension,
+      agpVersion: SemVer? = null,
     ): Map<String, String> {
       val tags = mutableMapOf<String, String>()
 
@@ -363,6 +362,8 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
       } catch (_: Throwable) {
         // Android extensions may not be available (e.g. JVM plugin)
       }
+
+      agpVersion?.let { tags.put("AGP_VERSION", it.toString()) }
 
       return tags
     }
