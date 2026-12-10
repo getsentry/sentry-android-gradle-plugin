@@ -99,16 +99,14 @@ internal object SentryCliProvider {
     if (repositories.findByName(CLI_REPOSITORY_NAME) != null) {
       return
     }
-    repositories.exclusiveContent { content ->
-      content.forRepository {
-        repositories.ivy { repo ->
-          repo.name = CLI_REPOSITORY_NAME
-          repo.setUrl(CLI_REPOSITORY_URL)
-          repo.patternLayout { it.artifact("[revision]/sentry-[classifier].[ext]") }
-          repo.metadataSources { it.artifact() }
-        }
-      }
-      content.filter { it.includeModule(CLI_GROUP, CLI_MODULE) }
+    // Not exclusiveContent: that changes the content filters of the other repositories, which
+    // Gradle forbids once they resolved the buildscript classpath.
+    repositories.ivy { repo ->
+      repo.name = CLI_REPOSITORY_NAME
+      repo.setUrl(CLI_REPOSITORY_URL)
+      repo.patternLayout { it.artifact("[revision]/sentry-[classifier].[ext]") }
+      repo.metadataSources { it.artifact() }
+      repo.content { it.includeModule(CLI_GROUP, CLI_MODULE) }
     }
   }
 }

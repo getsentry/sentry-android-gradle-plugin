@@ -40,7 +40,7 @@ abstract class SentryCliExecTask : Exec() {
   @get:Internal abstract val sentryTelemetryService: Property<SentryTelemetryService>
 
   /** `cli.executable` from `sentry.properties`, which replaces the CLI that the plugin resolves. */
-  @get:Internal @get:Optional abstract val cliExecutable: Property<String>
+  @get:Internal abstract val cliExecutable: Property<String>
 
   /** The CLI binary, so that a task's cache key depends on its content but not its path. */
   @get:InputFiles
