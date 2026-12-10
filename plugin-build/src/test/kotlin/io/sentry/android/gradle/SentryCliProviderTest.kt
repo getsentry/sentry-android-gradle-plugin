@@ -11,6 +11,7 @@ import java.io.File
 import java.util.Properties
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Rule
@@ -173,25 +174,35 @@ class SentryCliProviderTest {
   }
 
   @Test
-  fun `the CLI archive resolves from the CDN repository in the buildscript`() {
-    val project = ProjectBuilder.builder().build()
-
-    val dependency = project.cliArchive("linux-x64").dependencies.single()
-
-    assertThat("${dependency.group}:${dependency.name}:${dependency.version}")
-      .isEqualTo("io.sentry:sentry-cli:${BuildConfig.CliVersion}")
-    assertThat(project.buildscript.repositories.names).containsExactly("SentryCli")
-    assertThat(project.repositories).isEmpty()
+  fun `every target has a Maven classifier`() {
+    assertThat(TARGETS.map(SentryCliProvider::getCliClassifier))
+      .containsExactly(
+        "osx-aarch_64",
+        "osx-x86_64",
+        "linux-aarch_64",
+        "linux-aarch_64-musl",
+        "linux-x86_64",
+        "linux-x86_64-musl",
+        "windows-aarch_64",
+        "windows-x86_64",
+      )
+      .inOrder()
   }
 
   @Test
-  fun `the CLI repository is registered once`() {
+  fun `the CLI archive resolves from the project's repositories without adding one`() {
     val project = ProjectBuilder.builder().build()
 
-    project.cliArchive("linux-x64")
-    project.cliArchive("linux-x64")
+    val dependency = project.cliArchive("linux-x64-musl").dependencies.single()
 
-    assertThat(project.buildscript.repositories.names).containsExactly("SentryCli")
+    assertThat(dependency).isInstanceOf(ExternalModuleDependency::class.java)
+    dependency as ExternalModuleDependency
+    assertThat("${dependency.group}:${dependency.name}:${dependency.version}")
+      .isEqualTo("io.sentry:sentry-cli:${BuildConfig.CliVersion}")
+    assertThat(dependency.artifacts.map { "${it.classifier}@${it.extension}" })
+      .containsExactly("linux-x86_64-musl@gz")
+    assertThat(project.repositories).isEmpty()
+    assertThat(project.buildscript.repositories).isEmpty()
   }
 
   companion object {

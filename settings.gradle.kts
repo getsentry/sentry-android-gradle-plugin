@@ -36,6 +36,12 @@ dependencyResolutionManagement {
   repositories {
     mavenCentral()
     google()
+    // Temporary, until the pinned Sentry CLI version is on Maven Central. Run
+    // `./gradlew -p plugin-build stageSentryCli` to fill it.
+    maven {
+      url = settingsDir.resolve("build/mavenTestRepo").toURI()
+      content { includeModule("io.sentry", "sentry-cli") }
+    }
   }
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 }

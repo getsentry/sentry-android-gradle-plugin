@@ -33,6 +33,10 @@ jobs:
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+      # Temporary, until the pinned Sentry CLI version is on Maven Central.
+      - name: Stage the Sentry CLI for the sample apps
+        run: ./gradlew -p plugin-build stageSentryCli
+
       - name: Build the Release variant
         shell: bash
         run: ./gradlew assembleRelease --no-build-cache | tee gradle.log

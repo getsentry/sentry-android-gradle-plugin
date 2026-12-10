@@ -30,6 +30,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      # Temporary, until the pinned Sentry CLI version is on Maven Central.
+      - name: Stage the Sentry CLI for the sample apps
+        run: ./gradlew -p plugin-build stageSentryCli
+
       - name: Build Gradle Plugin, Kotlin Compiler Plugin, and Snapshots Runtime distribution artifacts
         run: ./gradlew assemble
 

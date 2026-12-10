@@ -18,7 +18,6 @@ import java.util.concurrent.TimeUnit
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
-import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFile
@@ -32,8 +31,6 @@ import org.gradle.api.tasks.TaskProvider
 
 internal object SentryCliProvider {
 
-  internal const val CLI_REPOSITORY_NAME = "SentryCli"
-  internal const val CLI_REPOSITORY_URL = "https://downloads.sentry-cdn.com/sentry-cli"
   internal const val CLI_GROUP = "io.sentry"
   internal const val CLI_MODULE = "sentry-cli"
   internal const val UNPACK_TASK_NAME = "unpackSentryCli"
@@ -90,37 +87,35 @@ internal object SentryCliProvider {
       .getProperty("sentry-$target.gz")
       ?: throw GradleException("No checksum for Sentry CLI asset sentry-$target.gz")
 
-  /**
-   * Registers the repository that serves the CLI archives. It goes in the buildscript repositories,
-   * which `dependencyResolutionManagement` in settings doesn't govern, so the project keeps the
-   * repositories it resolves its own dependencies from.
-   */
-  internal fun addCliRepository(repositories: RepositoryHandler) {
-    if (repositories.findByName(CLI_REPOSITORY_NAME) != null) {
-      return
-    }
-    // Not exclusiveContent: that changes the content filters of the other repositories, which
-    // Gradle forbids once they resolved the buildscript classpath.
-    repositories.ivy { repo ->
-      repo.name = CLI_REPOSITORY_NAME
-      repo.setUrl(CLI_REPOSITORY_URL)
-      repo.patternLayout { it.artifact("[revision]/sentry-[classifier].[ext]") }
-      repo.metadataSources { it.artifact() }
-      repo.content { it.includeModule(CLI_GROUP, CLI_MODULE) }
-    }
-  }
+  /** The Maven Central classifier of the CLI archive for [target]. */
+  internal fun getCliClassifier(target: String): String =
+    CLASSIFIERS[target]
+      ?: throw GradleException("No Maven classifier for Sentry CLI target $target")
+
+  private val CLASSIFIERS =
+    mapOf(
+      "darwin-arm64" to "osx-aarch_64",
+      "darwin-x64" to "osx-x86_64",
+      "linux-arm64" to "linux-aarch_64",
+      "linux-x64" to "linux-x86_64",
+      "linux-arm64-musl" to "linux-aarch_64-musl",
+      "linux-x64-musl" to "linux-x86_64-musl",
+      "windows-arm64.exe" to "windows-aarch_64",
+      "windows-x64.exe" to "windows-x86_64",
+    )
 }
 
-/** Resolves the CLI archive for [target] as a dependency of this project's buildscript. */
-internal fun Project.cliArchive(target: String): Configuration {
-  SentryCliProvider.addCliRepository(buildscript.repositories)
-  return buildscript.configurations.detachedConfiguration(
-    buildscript.dependencies.create(
+/**
+ * Resolves the CLI archive for [target] from the repositories this project already resolves its
+ * dependencies from, such as Maven Central. The plugin adds no repository.
+ */
+internal fun Project.cliArchive(target: String): Configuration =
+  configurations.detachedConfiguration(
+    dependencies.create(
       "${SentryCliProvider.CLI_GROUP}:${SentryCliProvider.CLI_MODULE}:" +
-        "${BuildConfig.CliVersion}:$target@gz"
+        "${BuildConfig.CliVersion}:${SentryCliProvider.getCliClassifier(target)}@gz"
     )
   )
-}
 
 /** Where [SentryUnpackCliTask] puts the CLI binary for this host. */
 internal fun Project.unpackedCliFile(target: String): Provider<RegularFile> =

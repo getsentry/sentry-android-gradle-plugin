@@ -336,50 +336,6 @@ class SentryPluginSourceContextTest :
   }
 
   @Test
-  fun `bundleSources resolves the CLI next to the project's own buildscript repositories`() {
-    appBuildFile.writeText(
-      // language=Groovy
-      """
-            buildscript {
-              repositories {
-                mavenCentral()
-              }
-              dependencies {
-                classpath 'com.google.code.gson:gson:2.10.1'
-              }
-            }
-
-            plugins {
-              id "com.android.application"
-              id "io.sentry.android.gradle"
-            }
-
-            android {
-              namespace 'com.example'
-
-              buildFeatures {
-                buildConfig false
-              }
-            }
-
-            sentry {
-              includeSourceContext = true
-              autoUploadSourceContext = false
-              autoUploadProguardMapping = false
-              org = "sentry-sdks"
-              projectName = "sentry-android"
-            }
-            """
-        .trimIndent()
-    )
-    testProjectDir.withDummyKtFile()
-
-    val result = runner.appendArguments("app:sentryBundleSourcesRelease").build()
-
-    assertEquals(SUCCESS, result.task(":app:sentryBundleSourcesRelease")?.outcome)
-  }
-
-  @Test
   fun `uploadSourceBundle task is up-to-date on subsequent builds`() {
     runner.appendArguments("app:assembleRelease")
     appBuildFile.writeText(
