@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Dependencies
+
+- Bump CLI from v3.8.2 to v3.8.4 ([#1532](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1532))
+  - [changelog](https://github.com/getsentry/sentry-cli/blob/master/CHANGELOG.md#384)
+  - [diff](https://github.com/getsentry/sentry-cli/compare/3.8.2...3.8.4)
+
 ## 6.29.0
 
 ### Features
