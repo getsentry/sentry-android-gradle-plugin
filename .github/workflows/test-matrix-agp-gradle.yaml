@@ -70,9 +70,12 @@ jobs:
           gradle-version: ${{ matrix.gradle }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      # Temporary, until the pinned Sentry CLI version is on Maven Central.
+      # Temporary, until the pinned Sentry CLI version is on Maven Central. Through the composite
+      # build, since a standalone plugin-build verifies its dependencies against the default
+      # Kotlin version, not the matrix one. The Kotlin plugin's build service fails to load from
+      # the configuration cache when the composite runs a plugin-build task.
       - name: Stage the Sentry CLI for the sample apps
-        run: ./gradlew -p plugin-build stageSentryCli
+        run: gradle :plugin-build:stageSentryCli --no-configuration-cache
 
       - name: Build the Release variants and integrationTest
         run: gradle assembleRelease bundleRelease integrationTest
