@@ -5,7 +5,7 @@
 ### Breaking Changes
 
 - Move to Sentry CLI v4 and resolve it as a Gradle dependency instead of bundling it ([#1535](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1535))
-  - The plugin resolves only the Sentry CLI binary for the build host, as the Maven Central dependency `io.sentry:sentry-cli:<version>:<classifier>@gz`, with classifiers such as `linux-x86_64` or `osx-aarch_64`. It resolves it from the repositories the project already declares, including the ones in `settings.gradle`, and adds none. Gradle's `--offline`, proxy settings, repository mirrors, dependency cache and `--refresh-dependencies` apply to it as to any dependency.
+  - The plugin resolves only the Sentry CLI binary for the build host, as the Maven Central dependency `io.sentry:sentry-cli:<version>`. Gradle picks the binary for the host by the OS, architecture and libc attributes in the module's Gradle module metadata. It resolves it from the repositories the project already declares, including the ones in `settings.gradle`, and adds none. Gradle's `--offline`, proxy settings, repository mirrors, dependency cache and `--refresh-dependencies` apply to it as to any dependency.
   - Builds whose repositories don't include Maven Central or a mirror of it need `cli.executable` in `sentry.properties`, which skips the resolution.
   - Builds with [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) need an entry for the CLI archive of every OS and architecture that builds the app. Run `./gradlew --write-verification-metadata sha256 :app:unpackSentryCli` on each of them to add one.
   - `cli.executable` must point to a Sentry CLI v4 (`sentry`) binary, which must not be named `sentry-cli`.

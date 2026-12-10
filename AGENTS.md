@@ -79,8 +79,9 @@ assertThat(list).containsExactly("a", "b").inOrder()
 ## Local Sentry CLI
 
 The plugin doesn't bundle the CLI. It resolves the Sentry CLI v4 (`sentry`) archive for the build
-host as the Maven Central dependency `io.sentry:sentry-cli:<version>:<classifier>@gz`, from the
-project's own repositories. The `unpackSentryCli` task checks it against the SHA-256 pinned in
+host as the Maven Central dependency `io.sentry:sentry-cli:<version>`, from the project's own
+repositories. Gradle picks the host's variant by the OS, architecture and libc attributes in the
+module's Gradle module metadata. The `unpackSentryCli` task checks it against the SHA-256 pinned in
 `plugin-build/sentry-cli.properties` and unpacks it into `build/sentry/cli/`. Until the pinned
 version is on Maven Central, plugin-build's `stageSentryCli` task stages it in `build/mavenTestRepo`.
 The integration tests run it themselves. Before you build a sample app, run

@@ -12,6 +12,7 @@ import java.util.Properties
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.gradle.api.artifacts.ExternalModuleDependency
+import org.gradle.api.artifacts.verification.DependencyVerificationMode
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Rule
@@ -170,23 +171,7 @@ class SentryCliProviderTest {
     }
 
     assertThat(properties.stringPropertyNames())
-      .containsAtLeastElementsIn(TARGETS.map { "sentry-$it.gz" })
-  }
-
-  @Test
-  fun `every target has a Maven classifier`() {
-    assertThat(TARGETS.map(SentryCliProvider::getCliClassifier))
-      .containsExactly(
-        "osx-aarch_64",
-        "osx-x86_64",
-        "linux-aarch_64",
-        "linux-aarch_64-musl",
-        "linux-x86_64",
-        "linux-x86_64-musl",
-        "windows-aarch_64",
-        "windows-x86_64",
-      )
-      .inOrder()
+      .containsAtLeastElementsIn(CLASSIFIERS.keys.map { "sentry-$it.gz" })
   }
 
   @Test
@@ -199,23 +184,74 @@ class SentryCliProviderTest {
     dependency as ExternalModuleDependency
     assertThat("${dependency.group}:${dependency.name}:${dependency.version}")
       .isEqualTo("io.sentry:sentry-cli:${BuildConfig.CliVersion}")
-    assertThat(dependency.artifacts.map { "${it.classifier}@${it.extension}" })
-      .containsExactly("linux-x86_64-musl@gz")
+    assertThat(dependency.artifacts).isEmpty()
     assertThat(project.repositories).isEmpty()
     assertThat(project.buildscript.repositories).isEmpty()
   }
 
+  @Test
+  fun `the CLI archive of each target resolves to its variant in the module metadata`() {
+    val repository = publishCli(testProjectDir.newFolder())
+
+    val resolved =
+      CLASSIFIERS.keys.associateWith { target ->
+        val project = ProjectBuilder.builder().build()
+        // ProjectBuilder inherits plugin-build's dependency verification, which can't know the
+        // test CLI.
+        project.gradle.startParameter.dependencyVerificationMode = DependencyVerificationMode.OFF
+        project.repositories.maven { it.url = repository.toURI() }
+        project.cliArchive(target).singleFile.name
+      }
+
+    assertThat(resolved)
+      .containsExactlyEntriesIn(
+        CLASSIFIERS.mapValues { "sentry-cli-${BuildConfig.CliVersion}-${it.value}.gz" }
+      )
+  }
+
+  /** Writes the CLI in the layout getsentry/toolkit publishes to Maven Central. */
+  private fun publishCli(repository: File): File {
+    val version = BuildConfig.CliVersion
+    val dir = File(repository, "io/sentry/sentry-cli/$version").apply { mkdirs() }
+    File(dir, "sentry-cli-$version.pom")
+      .writeText(
+        "<project><!-- do_not_remove: published-with-gradle-metadata -->" +
+          "<modelVersion>4.0.0</modelVersion><groupId>io.sentry</groupId>" +
+          "<artifactId>sentry-cli</artifactId><version>$version</version>" +
+          "<packaging>pom</packaging></project>"
+      )
+    val variants =
+      CLASSIFIERS.entries.joinToString(",") { (target, classifier) ->
+        val name = "sentry-cli-$version-$classifier.gz"
+        File(dir, name).writeText(classifier)
+        val parts = target.removeSuffix(".exe").split("-")
+        val os = if (parts[0] == "darwin") "macos" else parts[0]
+        val arch = if (parts[1] == "x64") "x86-64" else "aarch64"
+        val libc = parts.getOrNull(2)?.let { ""","io.sentry.cli.libc":"$it"""" }.orEmpty()
+        """{"name":"$classifier","attributes":{"org.gradle.native.operatingSystem":"$os",""" +
+          """"org.gradle.native.architecture":"$arch"$libc},""" +
+          """"files":[{"name":"$name","url":"$name"}]}"""
+      }
+    File(dir, "sentry-cli-$version.module")
+      .writeText(
+        """{"formatVersion":"1.1","component":{"group":"io.sentry","module":"sentry-cli",""" +
+          """"version":"$version"},"variants":[$variants]}"""
+      )
+    return repository
+  }
+
   companion object {
-    private val TARGETS =
-      listOf(
-        "darwin-arm64",
-        "darwin-x64",
-        "linux-arm64",
-        "linux-arm64-musl",
-        "linux-x64",
-        "linux-x64-musl",
-        "windows-arm64.exe",
-        "windows-x64.exe",
+    /** The Maven classifier of each target, as getsentry/toolkit publishes them. */
+    private val CLASSIFIERS =
+      mapOf(
+        "darwin-arm64" to "osx-aarch_64",
+        "darwin-x64" to "osx-x86_64",
+        "linux-arm64" to "linux-aarch_64",
+        "linux-arm64-musl" to "linux-aarch_64-musl",
+        "linux-x64" to "linux-x86_64",
+        "linux-x64-musl" to "linux-x86_64-musl",
+        "windows-arm64.exe" to "windows-aarch_64",
+        "windows-x64.exe" to "windows-x86_64",
       )
   }
 }

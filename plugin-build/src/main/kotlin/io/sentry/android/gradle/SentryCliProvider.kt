@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFile
@@ -28,6 +29,8 @@ import org.gradle.api.provider.ValueSourceParameters
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.nativeplatform.MachineArchitecture
+import org.gradle.nativeplatform.OperatingSystemFamily
 
 internal object SentryCliProvider {
 
@@ -87,35 +90,42 @@ internal object SentryCliProvider {
       .getProperty("sentry-$target.gz")
       ?: throw GradleException("No checksum for Sentry CLI asset sentry-$target.gz")
 
-  /** The Maven Central classifier of the CLI archive for [target]. */
-  internal fun getCliClassifier(target: String): String =
-    CLASSIFIERS[target]
-      ?: throw GradleException("No Maven classifier for Sentry CLI target $target")
-
-  private val CLASSIFIERS =
-    mapOf(
-      "darwin-arm64" to "osx-aarch_64",
-      "darwin-x64" to "osx-x86_64",
-      "linux-arm64" to "linux-aarch_64",
-      "linux-x64" to "linux-x86_64",
-      "linux-arm64-musl" to "linux-aarch_64-musl",
-      "linux-x64-musl" to "linux-x86_64-musl",
-      "windows-arm64.exe" to "windows-aarch_64",
-      "windows-x64.exe" to "windows-x86_64",
-    )
+  /** The Gradle attribute that the CLI's module metadata sets on its musl builds. */
+  internal val LIBC_ATTRIBUTE: Attribute<String> =
+    Attribute.of("io.sentry.cli.libc", String::class.java)
 }
 
 /**
  * Resolves the CLI archive for [target] from the repositories this project already resolves its
- * dependencies from, such as Maven Central. The plugin adds no repository.
+ * dependencies from, such as Maven Central. The plugin adds no repository. The CLI's Gradle module
+ * metadata has one variant per build, which Gradle picks by the OS, architecture and libc
+ * attributes.
  */
-internal fun Project.cliArchive(target: String): Configuration =
-  configurations.detachedConfiguration(
-    dependencies.create(
-      "${SentryCliProvider.CLI_GROUP}:${SentryCliProvider.CLI_MODULE}:" +
-        "${BuildConfig.CliVersion}:${SentryCliProvider.getCliClassifier(target)}@gz"
+internal fun Project.cliArchive(target: String): Configuration {
+  val parts = target.removeSuffix(".exe").split("-")
+  val os = if (parts[0] == "darwin") OperatingSystemFamily.MACOS else parts[0]
+  val arch = if (parts[1] == "x64") MachineArchitecture.X86_64 else MachineArchitecture.ARM64
+  val libc = parts.getOrNull(2)
+  return configurations
+    .detachedConfiguration(
+      dependencies.create(
+        "${SentryCliProvider.CLI_GROUP}:${SentryCliProvider.CLI_MODULE}:${BuildConfig.CliVersion}"
+      )
     )
-  )
+    .apply {
+      attributes { attributes ->
+        attributes.attribute(
+          OperatingSystemFamily.OPERATING_SYSTEM_ATTRIBUTE,
+          objects.named(OperatingSystemFamily::class.java, os),
+        )
+        attributes.attribute(
+          MachineArchitecture.ARCHITECTURE_ATTRIBUTE,
+          objects.named(MachineArchitecture::class.java, arch),
+        )
+        libc?.let { attributes.attribute(SentryCliProvider.LIBC_ATTRIBUTE, it) }
+      }
+    }
+}
 
 /** Where [SentryUnpackCliTask] puts the CLI binary for this host. */
 internal fun Project.unpackedCliFile(target: String): Provider<RegularFile> =
