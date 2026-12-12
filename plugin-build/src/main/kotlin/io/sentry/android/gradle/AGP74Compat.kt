@@ -63,25 +63,13 @@ data class AndroidVariant74(private val variant: Variant, private val agpVersion
     project: Project,
     additionalSources: Provider<out Collection<Directory>>,
   ): Provider<out Collection<Directory>> {
-    val javaProvider = variant.sources.java?.all
-    val kotlinProvider = variant.sources.kotlin?.all
-
-    // we cannot use .zip to combine the sources, because of possibly variation of this bug:
-    // https://github.com/gradle/gradle/issues/23014, but using .map works just fine, so we just
-    // call .get() inside the .map, and the providers will be lazily evaluated this way.
-    return when {
-      javaProvider == null && kotlinProvider == null -> additionalSources
-      javaProvider == null ->
-        kotlinProvider!!.map { kotlin ->
-          (kotlin + additionalSources.get()).filterBuildConfig().toSet()
-        }
-      kotlinProvider == null ->
-        javaProvider.map { java -> (java + additionalSources.get()).filterBuildConfig().toSet() }
-      else ->
-        javaProvider.map { java ->
-          (java + kotlinProvider.get() + additionalSources.get()).filterBuildConfig().toSet()
-        }
-    }
+    // Use a SetProperty rather than .zip (Gradle #23014) or .map { other.get() } so all
+    // providers stay lazy and retain their task dependencies.
+    val sources = project.objects.setProperty(Directory::class.java)
+    variant.sources.java?.all?.let { sources.addAll(it.map { dirs -> dirs.filterBuildConfig() }) }
+    variant.sources.kotlin?.all?.let { sources.addAll(it.map { dirs -> dirs.filterBuildConfig() }) }
+    sources.addAll(additionalSources.map { dirs -> dirs.filterBuildConfig() })
+    return sources
   }
 
   override fun wireMappingFileToUuidTask(
