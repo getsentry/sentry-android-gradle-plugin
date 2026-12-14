@@ -73,6 +73,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          check-latest: true
 
       # No cache-encryption-key here: that secret encrypts saved configuration-cache entries, and
       # this job has no reason to hand it to a build whose tree it does not fully trust.

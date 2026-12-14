@@ -41,6 +41,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          check-latest: true
 
       - uses: getsentry/github-workflows/updater@81aaeda66dce00e85113047badc5581f5a8f5540 # v3
         with:

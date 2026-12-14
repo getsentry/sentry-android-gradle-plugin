@@ -35,6 +35,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          check-latest: true
 
       - name: Start server and run integration test for sentry-cli commands
         run: |
