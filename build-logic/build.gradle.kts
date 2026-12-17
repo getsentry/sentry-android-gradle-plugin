@@ -21,9 +21,9 @@ spotless {
 
 gradlePlugin {
   plugins {
-    register("instrumentedUnitTests") {
-      id = "io.sentry.instrumented-unit-tests"
-      implementationClass = "io.sentry.gradle.InstrumentedUnitTestsPlugin"
+    register("dependencyMatrix") {
+      id = "io.sentry.dependency-matrix"
+      implementationClass = "io.sentry.gradle.DependencyMatrixPlugin"
     }
   }
 }

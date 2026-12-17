@@ -6,7 +6,7 @@ plugins {
   alias(libs.plugins.ksp) version BuildPluginsVersion.KSP
   id("io.sentry.android.gradle")
   id("io.sentry.kotlin.compiler.gradle")
-  id("io.sentry.instrumented-unit-tests")
+  id("io.sentry.dependency-matrix")
 }
 
 if (getKotlinPluginVersion() >= "2.0.0") {
@@ -78,6 +78,8 @@ kotlin { jvmToolchain(17) }
 //    tasks.getByName("kaptDebugKotlin").enabled = false
 // }
 
+val latestOkHttpVersion = dependencyMatrix.latestVersion("okhttp-versions.json")
+
 dependencies {
   implementation(libs.sample.androidx.recyclerView)
   implementation(libs.sample.androidx.lifecycle)
@@ -98,12 +100,22 @@ dependencies {
   implementation(libs.sample.timber.timber)
   implementation(project(":examples:android-room-lib"))
   implementation(libs.sample.fragment.fragmentKtx)
+  implementation("com.squareup.okhttp3:okhttp:$latestOkHttpVersion")
 
   ksp(libs.sample.room.compiler)
 
   testImplementation(libs.junit)
   testImplementation(libs.truth)
   testImplementation(libs.sample.robolectric)
+  testImplementation("com.squareup.okhttp3:mockwebserver:$latestOkHttpVersion")
+}
+
+dependencyMatrix {
+  instrumentedUnitTests(
+    name = "okhttp",
+    groups = listOf("com.squareup.okhttp3"),
+    versionsFile = "okhttp-versions.json",
+  )
 }
 
 sentry {
