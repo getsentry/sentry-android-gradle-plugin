@@ -23,7 +23,8 @@ if (getKotlinPluginVersion() >= "2.0.0") {
 // }
 
 android {
-  compileSdk = LibsVersion.SDK_VERSION
+  compileSdk = 37
+  compileSdkMinor = 0
   defaultConfig {
     minSdk = LibsVersion.MIN_SDK_VERSION
     targetSdk = LibsVersion.SDK_VERSION
