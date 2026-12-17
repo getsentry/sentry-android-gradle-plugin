@@ -1,0 +1,65 @@
+name: Instrumented Dependencies Matrix
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    name: Matrix versions
+    outputs:
+      okhttp: ${{ steps.versions.outputs.okhttp }}
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: gradle
+
+      - name: Read matrix versions
+        id: versions
+        run: echo "okhttp=$(jq -c .okhttp gradle/instrumented-dependencies-versions.json)" >> "$GITHUB_OUTPUT"
+
+  okhttp-matrix:
+    needs: versions
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        okhttp-version: ${{ fromJSON(needs.versions.outputs.okhttp) }}
+
+    name: OkHttp ${{ matrix.okhttp-version }}
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Java Version
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # pin@v6
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Run OkHttp instrumentation tests
+        run: ./gradlew :examples:android-instrumentation-sample:testStagingDebugUnitTest
+        env:
+          VERSION_OKHTTP: ${{ matrix.okhttp-version }}
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-results-okhttp-${{ matrix.okhttp-version }}
+          path: examples/android-instrumentation-sample/build/reports/tests/

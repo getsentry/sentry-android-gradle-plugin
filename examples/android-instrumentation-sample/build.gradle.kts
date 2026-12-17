@@ -6,6 +6,7 @@ plugins {
   alias(libs.plugins.ksp) version BuildPluginsVersion.KSP
   id("io.sentry.android.gradle")
   id("io.sentry.kotlin.compiler.gradle")
+  id("io.sentry.instrumented-unit-tests")
 }
 
 if (getKotlinPluginVersion() >= "2.0.0") {
@@ -98,6 +99,10 @@ dependencies {
   implementation(libs.sample.fragment.fragmentKtx)
 
   ksp(libs.sample.room.compiler)
+
+  testImplementation(libs.junit)
+  testImplementation(libs.truth)
+  testImplementation(libs.sample.robolectric)
 }
 
 sentry {
