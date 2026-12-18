@@ -94,5 +94,9 @@ class Spring6InstallStrategyTest {
   }
 
   private class Spring6InstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    Spring6InstallStrategy(sentryVersion, logger)
+    Spring6InstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

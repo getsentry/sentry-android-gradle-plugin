@@ -63,5 +63,9 @@ class JdbcInstallStrategyTest {
   }
 
   private class JdbcInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    JdbcInstallStrategy(sentryVersion, logger)
+    JdbcInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

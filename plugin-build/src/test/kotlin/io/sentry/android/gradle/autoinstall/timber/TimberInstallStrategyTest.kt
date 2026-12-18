@@ -78,5 +78,9 @@ class TimberInstallStrategyTest {
   }
 
   private class TimberInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    TimberInstallStrategy(sentryVersion, logger)
+    TimberInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

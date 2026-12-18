@@ -1,23 +1,16 @@
 package io.sentry.android.gradle.autoinstall.spring
 
-import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.autoinstall.AbstractInstallStrategy
 import io.sentry.android.gradle.autoinstall.InstallStrategyRegistrar
+import io.sentry.android.gradle.autoinstall.withInstallRule
 import io.sentry.android.gradle.util.SemVer
 import javax.inject.Inject
+import org.gradle.api.artifacts.CacheableRule
 import org.gradle.api.artifacts.dsl.ComponentMetadataHandler
-import org.slf4j.Logger
 
-// @CacheableRule
-abstract class SpringBoot2InstallStrategy : AbstractInstallStrategy {
-
-  constructor(sentryVersion: String, logger: Logger) : super(sentryVersion) {
-    this.logger = logger
-  }
-
-  @Suppress("unused") // used by Gradle
-  @Inject // inject is needed to avoid Gradle error
-  constructor(sentryVersion: String) : this(sentryVersion, SentryPlugin.logger)
+@CacheableRule
+abstract class SpringBoot2InstallStrategy @Inject constructor(sentryVersion: String) :
+  AbstractInstallStrategy(sentryVersion) {
 
   override val sentryModuleId: String
     get() = SENTRY_SPRING_BOOT_2_ID
@@ -40,12 +33,10 @@ abstract class SpringBoot2InstallStrategy : AbstractInstallStrategy {
     private val MAX_SUPPORTED_VERSION = SemVer(2, 9999, 9999)
 
     override fun register(component: ComponentMetadataHandler, sentryVersion: String) {
-      component.withModule(
+      component.withInstallRule<SpringBoot2InstallStrategy>(
         "$SPRING_GROUP:$SPRING_BOOT_2_ID",
-        SpringBoot2InstallStrategy::class.java,
-      ) {
-        it.params(sentryVersion)
-      }
+        sentryVersion,
+      )
     }
   }
 }
