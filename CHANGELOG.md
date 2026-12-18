@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixes
+
+- Fix builds failing with `Task ':app:generateSentryBundleId<Variant>' uses this output of task '<generatorTask>' without declaring an explicit or implicit dependency` when `includeSourceContext = true` and plugins (such as Compose Multiplatform resources or SQLDelight) register generated Kotlin source directories ([#1540](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1540))
+  - `generateSentryBundleId` and `sentryCollectSources` now retain task dependencies from Kotlin and additional source providers as well as Java source providers.
+
+### Performance
+
+- Mark auto-install component metadata rules as `@CacheableRule` so Gradle caches their dependency resolution results across builds ([#1537](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1537))
+
 ### Dependencies
 
 - Bump CLI from v3.8.2 to v3.8.4 ([#1532](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1532))
