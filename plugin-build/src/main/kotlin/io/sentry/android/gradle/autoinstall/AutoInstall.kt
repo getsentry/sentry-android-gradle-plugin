@@ -38,7 +38,7 @@ internal const val SENTRY_GROUP = "io.sentry"
 // the rules take the Sentry version as a parameter, and that version comes from the declared
 // dependencies; and the Spring rules must run after the ones spring-dependency-management
 // registers, or the strategies see versions the spring-dependency-management is about to replace.
-private val strategies =
+internal val strategies =
   listOf(
     AndroidOkHttpInstallStrategy.Registrar,
     OkHttpInstallStrategy.Registrar,

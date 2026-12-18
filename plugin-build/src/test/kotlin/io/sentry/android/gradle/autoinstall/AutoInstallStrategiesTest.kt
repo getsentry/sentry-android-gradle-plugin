@@ -1,26 +1,9 @@
 package io.sentry.android.gradle.autoinstall
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.sentry.android.gradle.autoinstall.compose.ComposeInstallStrategy
-import io.sentry.android.gradle.autoinstall.fragment.FragmentInstallStrategy
-import io.sentry.android.gradle.autoinstall.graphql.Graphql22InstallStrategy
-import io.sentry.android.gradle.autoinstall.graphql.GraphqlInstallStrategy
-import io.sentry.android.gradle.autoinstall.jdbc.JdbcInstallStrategy
-import io.sentry.android.gradle.autoinstall.kotlin.KotlinExtensionsInstallStrategy
-import io.sentry.android.gradle.autoinstall.log4j2.Log4j2InstallStrategy
-import io.sentry.android.gradle.autoinstall.logback.LogbackInstallStrategy
-import io.sentry.android.gradle.autoinstall.okhttp.AndroidOkHttpInstallStrategy
-import io.sentry.android.gradle.autoinstall.okhttp.OkHttpInstallStrategy
 import io.sentry.android.gradle.autoinstall.override.WarnOnOverrideStrategy
-import io.sentry.android.gradle.autoinstall.quartz.QuartzInstallStrategy
-import io.sentry.android.gradle.autoinstall.spring.Spring5InstallStrategy
-import io.sentry.android.gradle.autoinstall.spring.Spring6InstallStrategy
-import io.sentry.android.gradle.autoinstall.spring.Spring7InstallStrategy
-import io.sentry.android.gradle.autoinstall.spring.SpringBoot2InstallStrategy
-import io.sentry.android.gradle.autoinstall.spring.SpringBoot3InstallStrategy
-import io.sentry.android.gradle.autoinstall.spring.SpringBoot4InstallStrategy
-import io.sentry.android.gradle.autoinstall.sqlite.SQLiteInstallStrategy
-import io.sentry.android.gradle.autoinstall.timber.TimberInstallStrategy
 import io.sentry.android.gradle.instrumentation.fakes.CapturingTestLogger
 import io.sentry.android.gradle.util.SemVer
 import org.gradle.api.Action
@@ -28,6 +11,7 @@ import org.gradle.api.ActionConfiguration
 import org.gradle.api.artifacts.CacheableRule
 import org.gradle.api.artifacts.ComponentMetadataContext
 import org.gradle.api.artifacts.ComponentMetadataDetails
+import org.gradle.api.artifacts.ComponentMetadataRule
 import org.gradle.api.artifacts.DirectDependenciesMetadata
 import org.gradle.api.artifacts.ModuleVersionIdentifier
 import org.gradle.api.artifacts.VariantMetadata
@@ -46,31 +30,28 @@ class AutoInstallStrategiesTest {
 
   @Test
   fun `all install strategies are cacheable and WarnOnOverrideStrategy is not`() {
-    val installStrategies =
-      listOf(
-        AndroidOkHttpInstallStrategy::class.java,
-        ComposeInstallStrategy::class.java,
-        FragmentInstallStrategy::class.java,
-        Graphql22InstallStrategy::class.java,
-        GraphqlInstallStrategy::class.java,
-        JdbcInstallStrategy::class.java,
-        KotlinExtensionsInstallStrategy::class.java,
-        Log4j2InstallStrategy::class.java,
-        LogbackInstallStrategy::class.java,
-        OkHttpInstallStrategy::class.java,
-        QuartzInstallStrategy::class.java,
-        SQLiteInstallStrategy::class.java,
-        Spring5InstallStrategy::class.java,
-        Spring6InstallStrategy::class.java,
-        Spring7InstallStrategy::class.java,
-        SpringBoot2InstallStrategy::class.java,
-        SpringBoot3InstallStrategy::class.java,
-        SpringBoot4InstallStrategy::class.java,
-        TimberInstallStrategy::class.java,
+    val registeredRules = linkedSetOf<Class<out ComponentMetadataRule>>()
+    val component = mock<ComponentMetadataHandler>()
+    doAnswer {
+        @Suppress("UNCHECKED_CAST")
+        registeredRules.add(it.arguments[1] as Class<out ComponentMetadataRule>)
+        component
+      }
+      .whenever(component)
+      .withModule(
+        any(),
+        any<Class<out ComponentMetadataRule>>(),
+        any<Action<ActionConfiguration>>(),
       )
 
-    installStrategies.forEach { strategy ->
-      assertThat(strategy.isAnnotationPresent(CacheableRule::class.java)).isTrue()
+    strategies.forEach { it.register(component, "8.0.0") }
+
+    assertThat(registeredRules).hasSize(strategies.size)
+    assertThat(registeredRules).contains(WarnOnOverrideStrategy::class.java)
+    (registeredRules - WarnOnOverrideStrategy::class.java).forEach { strategy ->
+      assertWithMessage(strategy.simpleName)
+        .that(strategy.isAnnotationPresent(CacheableRule::class.java))
+        .isTrue()
     }
     assertThat(WarnOnOverrideStrategy::class.java.isAnnotationPresent(CacheableRule::class.java))
       .isFalse()
