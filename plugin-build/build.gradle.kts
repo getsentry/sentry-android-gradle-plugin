@@ -1,9 +1,6 @@
 import com.vanniktech.maven.publish.tasks.JavadocJar
-import groovy.json.JsonOutput
 import io.sentry.android.gradle.internal.ASMifyTask
 import io.sentry.android.gradle.internal.BootstrapAndroidSdk
-import java.net.URI
-import java.security.MessageDigest
 import java.util.Properties
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.dokka.gradle.DokkaTask
@@ -169,101 +166,6 @@ tasks.withType<Test>().named("test").configure {
   filter { excludeTestsMatching("io.sentry.android.gradle.integration.*") }
 }
 
-// Temporary, until the pinned Sentry CLI version is on Maven Central: stages it in the layout
-// that getsentry/toolkit publishes, with Gradle module metadata, in the test repository that the
-// integration tests and the sample apps resolve it from.
-abstract class StageSentryCli : DefaultTask() {
-  @get:InputFile abstract val cliProperties: RegularFileProperty
-
-  @get:OutputDirectory abstract val repository: DirectoryProperty
-
-  @TaskAction
-  fun stage() {
-    val properties = Properties().apply { cliProperties.get().asFile.inputStream().use(::load) }
-    val version = properties.getProperty("version")
-    val dir = repository.get().dir("io/sentry/sentry-cli/$version").asFile
-    dir.mkdirs()
-    File(dir, "sentry-cli-$version.pom")
-      .writeText(
-        "<project><!-- do_not_remove: published-with-gradle-metadata -->" +
-          "<modelVersion>4.0.0</modelVersion><groupId>io.sentry</groupId>" +
-          "<artifactId>sentry-cli</artifactId><version>$version</version>" +
-          "<packaging>pom</packaging></project>"
-      )
-    val variants =
-      mapOf(
-          "darwin-arm64" to "osx-aarch_64",
-          "darwin-x64" to "osx-x86_64",
-          "linux-arm64" to "linux-aarch_64",
-          "linux-x64" to "linux-x86_64",
-          "linux-arm64-musl" to "linux-aarch_64-musl",
-          "linux-x64-musl" to "linux-x86_64-musl",
-          "windows-arm64.exe" to "windows-aarch_64",
-          "windows-x64.exe" to "windows-x86_64",
-        )
-        .map { (target, classifier) ->
-          val checksum = properties.getProperty("sentry-$target.gz")
-          val name = "sentry-cli-$version-$classifier.gz"
-          val archive = File(dir, name)
-          if (!archive.exists() || digest(archive, "SHA-256") != checksum) {
-            URI("https://downloads.sentry-cdn.com/sentry-cli/$version/sentry-$target.gz")
-              .toURL()
-              .openStream()
-              .use { input -> archive.outputStream().use { input.copyTo(it) } }
-            check(digest(archive, "SHA-256") == checksum) {
-              "$archive doesn't match the pinned SHA-256"
-            }
-          }
-          val parts = target.removeSuffix(".exe").split("-")
-          mapOf(
-            "name" to classifier,
-            "attributes" to
-              mapOf(
-                "org.gradle.native.architecture" to if (parts[1] == "x64") "x86-64" else "aarch64",
-                "org.gradle.native.operatingSystem" to
-                  if (parts[0] == "darwin") "macos" else parts[0],
-              ) + listOfNotNull(parts.getOrNull(2)?.let { "io.sentry.cli.libc" to it }),
-            "files" to
-              listOf(
-                mapOf(
-                  "name" to name,
-                  "url" to name,
-                  "size" to archive.length(),
-                  "sha512" to digest(archive, "SHA-512"),
-                  "sha256" to checksum,
-                  "sha1" to digest(archive, "SHA-1"),
-                  "md5" to digest(archive, "MD5"),
-                )
-              ),
-          )
-        }
-    val component =
-      mapOf(
-        "group" to "io.sentry",
-        "module" to "sentry-cli",
-        "version" to version,
-        "attributes" to mapOf("org.gradle.status" to "release"),
-      )
-    File(dir, "sentry-cli-$version.module")
-      .writeText(
-        JsonOutput.toJson(
-          mapOf("formatVersion" to "1.1", "component" to component, "variants" to variants)
-        )
-      )
-  }
-
-  private fun digest(file: File, algorithm: String): String =
-    MessageDigest.getInstance(algorithm).digest(file.readBytes()).joinToString("") {
-      "%02x".format(it)
-    }
-}
-
-val stageSentryCli =
-  tasks.register<StageSentryCli>("stageSentryCli") {
-    cliProperties.set(layout.projectDirectory.file("sentry-cli.properties"))
-    repository.set(layout.projectDirectory.dir("../build/mavenTestRepo"))
-  }
-
 tasks.register<Test>("integrationTest").configure {
   group = "verification"
   description = "Runs the integration tests"
@@ -292,7 +194,6 @@ tasks.register<Test>("integrationTest").configure {
 
   filter { includeTestsMatching("io.sentry.android.gradle.integration.*") }
   dependsOn(tasks.withType<PluginUnderTestMetadata>())
-  dependsOn(stageSentryCli)
 }
 
 gradlePlugin {

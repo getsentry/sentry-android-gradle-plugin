@@ -20,7 +20,6 @@ abstract class BaseSentryNonAndroidPluginTest(private val gradleVersion: String)
   @get:Rule val printBuildOutputOnFailureRule = PrintBuildOutputOnFailureRule(outputStream)
 
   private val projectTemplateFolder = File("src/test/resources/testFixtures/appTestProject")
-  private val mavenTestRepoPath = File("./../build/mavenTestRepo")
 
   private lateinit var rootBuildFile: File
   protected lateinit var appBuildFile: File
@@ -72,11 +71,6 @@ abstract class BaseSentryNonAndroidPluginTest(private val gradleVersion: String)
 
             allprojects {
               repositories {
-                // Temporary, until the pinned Sentry CLI version is on Maven Central.
-                maven {
-                  url = "${mavenTestRepoPath.absoluteFile.toURI()}"
-                  content { includeModule("io.sentry", "sentry-cli") }
-                }
                 google()
                 mavenCentral()
                 mavenLocal()
