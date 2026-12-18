@@ -4,7 +4,8 @@
 
 ### Fixes
 
-- Fix implicit task dependency errors on `generateSentryBundleId` and `sentryCollectSources` when plugins register generated Kotlin source directories ([#1540](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1540))
+- Fix builds failing with `Task ':app:generateSentryBundleId<Variant>' uses this output of task '<generatorTask>' without declaring an explicit or implicit dependency` when `includeSourceContext = true` and plugins (such as Compose Multiplatform resources or SQLDelight) register generated Kotlin source directories ([#1540](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1540))
+  - `generateSentryBundleId` and `sentryCollectSources` now retain task dependencies from Kotlin and additional source providers as well as Java source providers.
 
 ### Dependencies
 
