@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- Fix implicit task dependency errors on `generateSentryBundleId` and `sentryCollectSources` when plugins register generated Kotlin source directories ([#1540](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1540))
+
 ### Dependencies
 
 - Bump CLI from v3.8.2 to v3.8.4 ([#1532](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1532))

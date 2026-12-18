@@ -5,9 +5,8 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.SourceDirectories
 import com.android.build.api.variant.Sources
 import com.android.build.api.variant.Variant
+import com.google.common.truth.Truth.assertThat
 import io.sentry.android.gradle.util.AgpVersions
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
@@ -55,7 +54,7 @@ class AndroidVariant74Test {
     val files = project.objects.fileCollection().apply { setFrom(sources) }
     val depNames = files.buildDependencies.getDependencies(null).map { it.name }.toSet()
 
-    assertEquals(setOf("genJava", "genKotlin", "genAdditional"), depNames)
+    assertThat(depNames).containsExactly("genJava", "genKotlin", "genAdditional")
   }
 
   @Test
@@ -81,9 +80,7 @@ class AndroidVariant74Test {
         .sources(project, project.provider { listOf(additionalKeep) })
         .get()
 
-    assertEquals(setOf(javaKeep, kotlinKeep, additionalKeep), resolved.toSet())
-    assertTrue(resolved.none { it.asFile.path.contains("buildConfig") })
-    assertTrue(resolved.none { it.asFile.path.contains("buildkonfig") })
+    assertThat(resolved).containsExactly(javaKeep, kotlinKeep, additionalKeep)
   }
 
   private fun mockVariant(

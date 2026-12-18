@@ -12,6 +12,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.testfixtures.ProjectBuilder
@@ -459,7 +460,7 @@ class SentryPluginSourceContextTest :
               namespace 'com.example'
 
               buildFeatures {
-                buildConfig false
+                buildConfig true
               }
 
               buildTypes {
@@ -512,6 +513,12 @@ class SentryPluginSourceContextTest :
         "app/build/intermediates/sentry/release/source-to-bundle/com/example/Generated.kt",
       )
     assertTrue(collectedFile.exists())
+    val collectedBuildConfig =
+      File(
+        testProjectDir.root,
+        "app/build/intermediates/sentry/release/source-to-bundle/com/example/BuildConfig.java",
+      )
+    assertFalse(collectedBuildConfig.exists())
 
     val secondBuild = runner.build()
     assertTrue(secondBuild.output) { "Reusing configuration cache." in secondBuild.output }
