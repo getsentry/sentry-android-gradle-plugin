@@ -38,7 +38,7 @@ internal const val SENTRY_GROUP = "io.sentry"
 // the rules take the Sentry version as a parameter, and that version comes from the declared
 // dependencies; and the Spring rules must run after the ones spring-dependency-management
 // registers, or the strategies see versions the spring-dependency-management is about to replace.
-private val strategies =
+internal val strategies =
   listOf(
     AndroidOkHttpInstallStrategy.Registrar,
     OkHttpInstallStrategy.Registrar,
@@ -97,16 +97,15 @@ private fun Project.installSentrySdk(
   extension: SentryPluginExtension,
 ): String {
   val sentryVersion = sentryDependency.version ?: extension.autoInstallation.sentryVersion.get()
-  return if (!sentryDependency.isInstalled) {
+  if (!sentryDependency.isInstalled) {
     val sentryAndroidDep =
       this.dependencies.create("$SENTRY_GROUP:$sentryArtifactId:$sentryVersion")
     dependencies.add(sentryAndroidDep)
     logger.info { "$sentryArtifactId was successfully installed with version: $sentryVersion" }
-    sentryVersion
   } else {
     logger.info { "$sentryArtifactId won't be installed because it was already installed directly" }
-    sentryVersion
   }
+  return sentryVersion
 }
 
 private data class SentryDependency(val version: String?, val isInstalled: Boolean)

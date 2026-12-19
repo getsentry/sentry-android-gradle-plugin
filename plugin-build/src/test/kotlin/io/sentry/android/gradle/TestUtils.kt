@@ -6,6 +6,7 @@ import com.reandroid.lib.apk.ApkModule
 import io.sentry.android.gradle.SentryTasksProvider.capitalized
 import io.sentry.android.gradle.sourcecontext.GenerateBundleIdTask.Companion.SENTRY_BUNDLE_ID_PROPERTY
 import io.sentry.android.gradle.testutil.forceEvaluate
+import io.sentry.android.gradle.util.toSemVer
 import io.sentry.gradle.common.SentryVariant
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -194,7 +195,7 @@ fun Project.retrieveAndroidVariant(variantName: String): SentryVariant {
   extension.onVariants(extension.selector().withName(variantName)) { debug = it }
   project.forceEvaluate()
 
-  return AndroidVariant74(debug!!)
+  return AndroidVariant74(debug!!, extension.pluginVersion.toSemVer())
 }
 
 fun TemporaryFolder.withDummyComposeFile(): String {

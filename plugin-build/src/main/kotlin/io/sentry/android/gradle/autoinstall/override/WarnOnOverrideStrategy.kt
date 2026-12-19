@@ -2,6 +2,7 @@ package io.sentry.android.gradle.autoinstall.override
 
 import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.autoinstall.InstallStrategyRegistrar
+import io.sentry.android.gradle.autoinstall.withInstallRule
 import io.sentry.android.gradle.util.SemVer
 import io.sentry.android.gradle.util.SentryModules
 import io.sentry.android.gradle.util.info
@@ -11,19 +12,11 @@ import org.gradle.api.artifacts.ComponentMetadataRule
 import org.gradle.api.artifacts.dsl.ComponentMetadataHandler
 import org.slf4j.Logger
 
-abstract class WarnOnOverrideStrategy : ComponentMetadataRule {
+// Intentionally not @CacheableRule: its only job is to log a warning when a version is overridden.
+abstract class WarnOnOverrideStrategy @Inject constructor(private val sentryVersion: String) :
+  ComponentMetadataRule {
 
-  private var logger: Logger
-  private val sentryVersion: String
-
-  constructor(sentryVersion: String, logger: Logger) : super() {
-    this.sentryVersion = sentryVersion
-    this.logger = logger
-  }
-
-  @Suppress("unused") // used by Gradle
-  @Inject // inject is needed to avoid Gradle error
-  constructor(sentryVersion: String) : this(sentryVersion, SentryPlugin.logger)
+  protected var logger: Logger = SentryPlugin.logger
 
   override fun execute(context: ComponentMetadataContext) {
     val providedVersion = parseVersionSafely(sentryVersion) ?: return
@@ -79,9 +72,7 @@ abstract class WarnOnOverrideStrategy : ComponentMetadataRule {
 
     override fun register(component: ComponentMetadataHandler, sentryVersion: String) {
       sentryModules.forEach { module ->
-        component.withModule(module.toString(), WarnOnOverrideStrategy::class.java) {
-          it.params(sentryVersion)
-        }
+        component.withInstallRule<WarnOnOverrideStrategy>(module.toString(), sentryVersion)
       }
     }
   }

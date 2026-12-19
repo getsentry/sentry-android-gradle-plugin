@@ -81,5 +81,9 @@ class SqliteInstallStrategyTest {
   }
 
   private class SQLiteInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    SQLiteInstallStrategy(sentryVersion, logger)
+    SQLiteInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

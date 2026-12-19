@@ -15,6 +15,7 @@ import io.sentry.android.gradle.SentryTasksProvider.getComposeMappingMergeTask
 import io.sentry.android.gradle.SentryTasksProvider.getMinifyTask
 import io.sentry.android.gradle.tasks.SentryGenerateProguardUuidTask
 import io.sentry.android.gradle.util.AgpVersions
+import io.sentry.android.gradle.util.SemVer
 import io.sentry.gradle.common.SentryVariant
 import io.sentry.gradle.common.filterBuildConfig
 import org.gradle.api.Project
@@ -26,14 +27,15 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.TaskProvider
 
-data class AndroidVariant74(private val variant: Variant) : SentryVariant {
+data class AndroidVariant74(private val variant: Variant, private val agpVersion: SemVer) :
+  SentryVariant {
   override val name: String = variant.name
   override val flavorName: String? = variant.flavorName
   override val buildTypeName: String? = variant.buildType
   override val productFlavors: List<String> = variant.productFlavors.map { it.second }
   override val isMinifyEnabled: Boolean =
     (variant as? CanMinifyCode)?.isMinifyEnabled == true ||
-      variant.isApplicationOptimizationEnabled()
+      variant.isApplicationOptimizationEnabled(agpVersion)
 
   // TODO: replace this eventually (when targeting AGP 8.3.0) with
   // https://cs.android.com/android-studio/platform/tools/base/+/mirror-goog-studio-main:build-system/gradle-api/src/main/java/com/android/build/api/variant/Component.kt;l=103-104;bpv=1
@@ -61,25 +63,13 @@ data class AndroidVariant74(private val variant: Variant) : SentryVariant {
     project: Project,
     additionalSources: Provider<out Collection<Directory>>,
   ): Provider<out Collection<Directory>> {
-    val javaProvider = variant.sources.java?.all
-    val kotlinProvider = variant.sources.kotlin?.all
-
-    // we cannot use .zip to combine the sources, because of possibly variation of this bug:
-    // https://github.com/gradle/gradle/issues/23014, but using .map works just fine, so we just
-    // call .get() inside the .map, and the providers will be lazily evaluated this way.
-    return when {
-      javaProvider == null && kotlinProvider == null -> additionalSources
-      javaProvider == null ->
-        kotlinProvider!!.map { kotlin ->
-          (kotlin + additionalSources.get()).filterBuildConfig().toSet()
-        }
-      kotlinProvider == null ->
-        javaProvider.map { java -> (java + additionalSources.get()).filterBuildConfig().toSet() }
-      else ->
-        javaProvider.map { java ->
-          (java + kotlinProvider.get() + additionalSources.get()).filterBuildConfig().toSet()
-        }
-    }
+    // Use a SetProperty rather than .zip (Gradle #23014) or .map { other.get() } so all
+    // providers stay lazy and retain their task dependencies.
+    val sources = project.objects.setProperty(Directory::class.java)
+    variant.sources.java?.all?.let { sources.addAll(it.map { dirs -> dirs.filterBuildConfig() }) }
+    variant.sources.kotlin?.all?.let { sources.addAll(it.map { dirs -> dirs.filterBuildConfig() }) }
+    sources.addAll(additionalSources.map { dirs -> dirs.filterBuildConfig() })
+    return sources
   }
 
   override fun wireMappingFileToUuidTask(
@@ -107,8 +97,8 @@ data class AndroidVariant74(private val variant: Variant) : SentryVariant {
   }
 }
 
-private fun Variant.isApplicationOptimizationEnabled(): Boolean {
-  if (!AgpVersions.isAGP93) {
+private fun Variant.isApplicationOptimizationEnabled(agpVersion: SemVer): Boolean {
+  if (agpVersion < AgpVersions.VERSION_9_3_0) {
     return false
   }
 

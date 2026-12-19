@@ -78,5 +78,9 @@ class ComposeInstallStrategyTest {
   }
 
   private class ComposeInstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    ComposeInstallStrategy(sentryVersion, logger)
+    ComposeInstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }

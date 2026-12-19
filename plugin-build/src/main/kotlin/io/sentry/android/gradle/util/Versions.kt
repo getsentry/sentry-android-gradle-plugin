@@ -1,25 +1,25 @@
 package io.sentry.android.gradle.util
 
-import com.android.builder.model.Version
+import com.android.build.api.AndroidPluginVersion
 import org.gradle.api.internal.artifacts.DefaultModuleIdentifier
 import org.gradle.util.GradleVersion
 
 internal object AgpVersions {
-  val CURRENT: SemVer = SemVer.parse(Version.ANDROID_GRADLE_PLUGIN_VERSION)
   val VERSION_7_4_0: SemVer = SemVer.parse("7.4.0-rc01")
   val VERSION_8_0_0: SemVer = SemVer.parse("8.0.0")
   val VERSION_8_3_0: SemVer = SemVer.parse("8.3.0")
   val VERSION_9_0_0: SemVer = SemVer.parse("9.0.0")
   val VERSION_9_3_0: SemVer = SemVer.parse("9.3.0-alpha01")
+}
 
-  val isAGP83: Boolean
-    get() = CURRENT >= VERSION_8_3_0
-
-  val isAGP90: Boolean
-    get() = CURRENT >= VERSION_9_0_0
-
-  val isAGP93: Boolean
-    get() = CURRENT >= VERSION_9_3_0
+internal fun AndroidPluginVersion.toSemVer(): SemVer {
+  val preRelease =
+    when (previewType) {
+      null -> null
+      "dev" -> "dev"
+      else -> "$previewType${preview.toString().padStart(2, '0')}"
+    }
+  return SemVer(major, minor, micro, preRelease)
 }
 
 internal object GradleVersions {

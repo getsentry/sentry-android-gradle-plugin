@@ -77,5 +77,9 @@ class Log4j2InstallStrategyTest {
   }
 
   private class Log4j2InstallStrategyImpl(sentryVersion: String, logger: Logger) :
-    Log4j2InstallStrategy(sentryVersion, logger)
+    Log4j2InstallStrategy(sentryVersion) {
+    init {
+      this.logger = logger
+    }
+  }
 }
