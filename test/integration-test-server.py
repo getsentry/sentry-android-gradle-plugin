@@ -13,17 +13,21 @@ apiProject = 'sentry-android'
 uri = urlparse(sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000')
 version='1.1.0'
 appIdentifier='com.sentry.fastlane.app'
+authToken = '<token>'
 
 class Handler(BaseHTTPRequestHandler):
     body = None
 
     def do_GET(self):
-        self.start_response(HTTPStatus.OK)
-
         if self.path == "/STOP":
+            self.start_response(HTTPStatus.OK)
             print("HTTP server stopping!")
             threading.Thread(target=self.server.shutdown).start()
             return
+
+        if self.rejectUnauthorized():
+            return
+        self.start_response(HTTPStatus.OK)
 
         if self.isApi('api/0/organizations/{}/chunk-upload/'.format(apiOrg)):
             self.writeJSON('{"url":"' + uri.geturl() + self.path + '",'
@@ -42,6 +46,8 @@ class Handler(BaseHTTPRequestHandler):
         self.flushLogs()
 
     def do_POST(self):
+        if self.rejectUnauthorized():
+            return
         self.start_response(HTTPStatus.OK)
 
         if self.isApi('api/0/projects/{}/{}/files/difs/assemble/'.format(apiOrg, apiProject)):
@@ -96,6 +102,8 @@ class Handler(BaseHTTPRequestHandler):
         self.flushLogs()
 
     def do_PUT(self):
+        if self.rejectUnauthorized():
+            return
         self.start_response(HTTPStatus.OK)
 
         if self.isApi('/api/0/organizations/{}/releases/{}/'.format(apiOrg, version)):
@@ -104,6 +112,15 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
 
         self.flushLogs()
+
+    # The tests check that the plugin hands the configured auth token to the CLI.
+    def rejectUnauthorized(self):
+        if self.headers.get('Authorization') == 'Bearer {}'.format(authToken):
+            return False
+        self.start_response(HTTPStatus.UNAUTHORIZED)
+        self.end_headers()
+        self.flushLogs()
+        return True
 
     def start_response(self, code):
         self.body = None

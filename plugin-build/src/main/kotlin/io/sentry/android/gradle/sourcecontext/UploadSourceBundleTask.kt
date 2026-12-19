@@ -52,6 +52,8 @@ abstract class UploadSourceBundleTask : SentryCliExecTask() {
     args.add("debug-files")
     args.add("upload")
     args.add("--type=jvm")
+    // Sentry CLI v4 waits for Sentry to process the upload when it runs in CI.
+    args.add("--no-wait")
 
     if (!autoUploadSourceContext.get()) {
       args.add("--no-upload")

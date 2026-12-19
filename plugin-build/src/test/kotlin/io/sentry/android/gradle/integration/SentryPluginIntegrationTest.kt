@@ -3,8 +3,8 @@ package io.sentry.android.gradle.integration
 import io.sentry.BuildConfig
 import io.sentry.android.gradle.verifySourceContextId
 import io.sentry.android.gradle.withDummyComposeFile
+import java.io.File
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import org.gradle.testkit.runner.TaskOutcome
 import org.gradle.util.GradleVersion
 import org.junit.Assume.assumeFalse
@@ -28,7 +28,6 @@ class SentryPluginIntegrationTest :
       build.task(":app:uploadSentryProguardMappingsRelease")?.outcome,
       TaskOutcome.SUCCESS,
     )
-    assertTrue { "> Authorization: Bearer <token>" in build.output }
   }
 
   @Test
@@ -54,6 +53,11 @@ class SentryPluginIntegrationTest :
       System.getenv("SENTRY_URL").isNullOrBlank(),
     )
     applyUploadNativeSymbols()
+    // AGP only merges native libraries, which the task uploads, for a variant that has some.
+    File(testProjectDir.root, "app/src/main/jniLibs/arm64-v8a/libdummy.so").apply {
+      parentFile.mkdirs()
+      writeText("not a real library")
+    }
 
     val build = runner.appendArguments(":app:assembleRelease").build()
 
@@ -72,8 +76,7 @@ class SentryPluginIntegrationTest :
     applyUploadSourceContexts()
 
     testProjectDir.withDummyComposeFile()
-    val uploadedIdRegex =
-      """\w+":\{"state":"ok","missingChunks":\[],"uploaded_id":"(\w+-\w+-\w+-\w+-\w+)""".toRegex()
+    val uploadedIdRegex = """DIF\s+[│|]\s+(\w+-\w+-\w+-\w+-\w+)""".toRegex()
 
     val build = runner.appendArguments(":app:assembleRelease").build()
 
