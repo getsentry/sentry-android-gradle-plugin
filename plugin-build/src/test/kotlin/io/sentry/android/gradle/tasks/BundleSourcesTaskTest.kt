@@ -38,7 +38,7 @@ class BundleSourcesTaskTest {
 
     val args = task.get().computeCommandLineArgs()
 
-    assertThat(args.first()).contains("sentry-cli")
+    assertThat(args.first()).contains("sentry")
     assertThat(args).contains("debug-files")
     assertThat(args).contains("bundle-jvm")
     assertThat(args).contains(sourceDir.absolutePath)
@@ -71,29 +71,7 @@ class BundleSourcesTaskTest {
   }
 
   @Test
-  fun `with sentryProperties file SENTRY_PROPERTIES is set correctly`() {
-    val project = createProject()
-    val propertiesFile = project.file("dummy/folder/sentry.properties")
-    val debugMetaPropertiesFile = createDebugMetaProperties(project)
-
-    val sourceDir = File(project.buildDir, "dummy/source")
-    val outDir = File(project.buildDir, "dummy/out")
-    val task: TaskProvider<BundleSourcesTask> =
-      project.tasks.register("testBundleSources", BundleSourcesTask::class.java) {
-        it.sourceDir.set(sourceDir)
-        it.bundleIdFile.set(debugMetaPropertiesFile)
-        it.output.set(outDir)
-        it.sentryProperties.set(propertiesFile)
-      }
-
-    task.get().setSentryPropertiesEnv()
-
-    assertThat(task.get().environment["SENTRY_PROPERTIES"].toString())
-      .isEqualTo(propertiesFile.toString())
-  }
-
-  @Test
-  fun `with sentryAuthToken env variable is set correctly`() {
+  fun `with sentryAuthToken sets SENTRY_AUTH_TOKEN`() {
     val project = createProject()
     val debugMetaPropertiesFile = createDebugMetaProperties(project)
 
@@ -107,32 +85,13 @@ class BundleSourcesTaskTest {
         it.sentryAuthToken.set("<token>")
       }
 
-    task.get().setSentryAuthTokenEnv()
+    val env = task.get().cliEnvironment()
 
-    assertThat(task.get().environment).containsEntry("SENTRY_AUTH_TOKEN", "<token>")
+    assertThat(env).containsEntry("SENTRY_AUTH_TOKEN", "<token>")
   }
 
   @Test
-  fun `without sentryProperties file SENTRY_PROPERTIES is not set`() {
-    val project = createProject()
-    val debugMetaPropertiesFile = createDebugMetaProperties(project)
-
-    val sourceDir = File(project.buildDir, "dummy/source")
-    val outDir = File(project.buildDir, "dummy/out")
-    val task: TaskProvider<BundleSourcesTask> =
-      project.tasks.register("testBundleSources", BundleSourcesTask::class.java) {
-        it.sourceDir.set(sourceDir)
-        it.bundleIdFile.set(debugMetaPropertiesFile)
-        it.output.set(outDir)
-      }
-
-    task.get().setSentryPropertiesEnv()
-
-    assertThat(task.get().environment).doesNotContainKey("SENTRY_PROPERTIES")
-  }
-
-  @Test
-  fun `with sentryOrganization adds --org`() {
+  fun `with sentryOrganization sets SENTRY_ORG`() {
     val project = createProject()
     val debugMetaPropertiesFile = createDebugMetaProperties(project)
 
@@ -147,14 +106,13 @@ class BundleSourcesTaskTest {
         it.sentryOrganization.set("dummy-org")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertThat(args).contains("--org")
-    assertThat(args).contains("dummy-org")
+    assertThat(env).containsEntry("SENTRY_ORG", "dummy-org")
   }
 
   @Test
-  fun `with sentryProject adds --project`() {
+  fun `with sentryProject sets SENTRY_PROJECT`() {
     val project = createProject()
     val debugMetaPropertiesFile = createDebugMetaProperties(project)
 
@@ -169,10 +127,9 @@ class BundleSourcesTaskTest {
         it.sentryProject.set("dummy-proj")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertThat(args).contains("--project")
-    assertThat(args).contains("dummy-proj")
+    assertThat(env).containsEntry("SENTRY_PROJECT", "dummy-proj")
   }
 
   @Test
@@ -214,7 +171,7 @@ class BundleSourcesTaskTest {
   }
 
   @Test
-  fun `with sentryUrl --url is set`() {
+  fun `with sentryUrl sets SENTRY_URL`() {
     val project = createProject()
     val debugMetaPropertiesFile = createDebugMetaProperties(project)
 
@@ -229,10 +186,9 @@ class BundleSourcesTaskTest {
         it.sentryUrl.set("https://some-host.sentry.io")
       }
 
-    val args = task.get().computeCommandLineArgs()
+    val env = task.get().cliEnvironment()
 
-    assertThat(args).contains("--url")
-    assertThat(args).contains("https://some-host.sentry.io")
+    assertThat(env).containsEntry("SENTRY_URL", "https://some-host.sentry.io")
   }
 
   private fun createProject(): Project {

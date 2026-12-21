@@ -21,8 +21,10 @@ jobs:
     steps:
       - uses: getsentry/github-workflows/updater@81aaeda66dce00e85113047badc5581f5a8f5540 # v3
         with:
-          path: plugin-build/sentry-cli.properties
+          path: scripts/update-cli.sh
           name: CLI
+          pattern: '^cli@(?<version>[0-9.]+)$'
+          changelog-path: packages/cli/CHANGELOG.md
           ssh-key: ${{ secrets.CI_DEPLOY_KEY }}
 
   android:

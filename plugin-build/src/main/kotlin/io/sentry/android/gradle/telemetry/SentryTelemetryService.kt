@@ -154,6 +154,7 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
   }
 
   private fun captureError(exception: Throwable, operation: String?, handled: Boolean) {
+    attachDefaultOrg()
     val message =
       if (exception is SentryCliException) {
         "$operation failed with SentryCliException and reason ${exception.reason}"
@@ -188,35 +189,27 @@ abstract class SentryTelemetryService : BuildService<None>, BuildOperationListen
 
   fun endRun() {
     if (didAddChildSpans) {
+      attachDefaultOrg()
       transaction?.finish()
       scopes.endSession()
     }
   }
 
-  fun traceCli(): List<String> {
-    val args = mutableListOf<String>()
-    scopes.traceparent?.let { header ->
-      args.add("--header")
-      args.add("${header.name}:${header.value}")
-    }
-    scopes.baggage?.let { header ->
-      args.add("--header")
-      args.add("${header.name}:${header.value}")
-    }
-    return args
-  }
+  /** Turns off the Sentry CLI's own telemetry when the plugin's telemetry is off. */
+  fun cliEnvironment(): Map<String, String> =
+    if (scopes.isEnabled) emptyMap() else mapOf("SENTRY_CLI_NO_TELEMETRY" to "1")
 
   fun startTask(operation: String): ISpan? {
     didAddChildSpans = true
-    attachDefaultOrg()
     scopes.setTag("step", operation)
     return scopes.span?.startChild(operation)
   }
 
-  // Resolves the default org (via the SentryOrgValueSource provider) on the first tracked task and
-  // attaches it to the telemetry scope. Querying the provider here, during task execution, keeps
-  // the underlying sentry-cli process out of the configuration phase so the configuration cache
-  // stays valid. An explicitly configured org already set on the scope is left untouched.
+  // Attaches the default org from SentryOrgValueSource to the scope, once per build, just before
+  // the first error or the transaction is sent. Gradle obtains a value source once, and this one
+  // only uses a CLI that's already unpacked, so asking this late lets the build's CLI tasks unpack
+  // it first. Asking at execution time also keeps the sentry-cli process out of the configuration
+  // phase. An explicitly configured org already set on the scope is left untouched.
   private fun attachDefaultOrg() {
     if (!orgAttached.compareAndSet(false, true)) {
       return
