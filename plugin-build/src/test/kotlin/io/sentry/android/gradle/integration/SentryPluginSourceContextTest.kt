@@ -12,6 +12,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.testfixtures.ProjectBuilder
@@ -426,5 +427,103 @@ class SentryPluginSourceContextTest :
     assertEquals(subsequentBuild.task(":app:sentryUploadSourceBundleRelease")?.outcome, SUCCESS)
 
     assertTrue(subsequentBuild.output) { "BUILD SUCCESSFUL" in subsequentBuild.output }
+  }
+
+  @Test
+  fun `preserves task dependencies for generated kotlin source directories`() {
+    appBuildFile.writeText(
+      // language=Groovy
+      """
+            import org.gradle.api.DefaultTask
+            import org.gradle.api.file.DirectoryProperty
+            import org.gradle.api.tasks.OutputDirectory
+            import org.gradle.api.tasks.TaskAction
+
+            plugins {
+              id "com.android.application"
+              id "io.sentry.android.gradle"
+            }
+
+            abstract class GenerateKotlinSources extends DefaultTask {
+              @OutputDirectory
+              abstract DirectoryProperty getOutputDir()
+
+              @TaskAction
+              void generate() {
+                def file = outputDir.file("com/example/Generated.kt").get().asFile
+                file.parentFile.mkdirs()
+                file.text = "package com.example\nclass Generated\n"
+              }
+            }
+
+            android {
+              namespace 'com.example'
+
+              buildFeatures {
+                buildConfig true
+              }
+
+              buildTypes {
+                release {
+                  minifyEnabled true
+                  proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+                }
+              }
+            }
+
+            androidComponents {
+              onVariants(selector().all()) { variant ->
+                def genTask = tasks.register(
+                  "generate${'$'}{variant.name.capitalize()}KotlinSources",
+                  GenerateKotlinSources
+                )
+                variant.sources.kotlin.addGeneratedSourceDirectory(
+                  genTask,
+                  GenerateKotlinSources::getOutputDir
+                )
+              }
+            }
+
+            sentry {
+              includeSourceContext = true
+              autoUploadSourceContext = false
+              autoUploadProguardMapping = false
+              org = "sentry-sdks"
+              projectName = "sentry-android"
+            }
+            """
+        .trimIndent()
+    )
+    sentryPropertiesFile.writeText("")
+
+    val firstBuild =
+      runner
+        .appendArguments("app:generateSentryBundleIdRelease", "app:sentryCollectSourcesRelease")
+        .appendArguments("--configuration-cache")
+        .build()
+
+    assertEquals(SUCCESS, firstBuild.task(":app:generateReleaseKotlinSources")?.outcome)
+    assertEquals(SUCCESS, firstBuild.task(":app:generateSentryBundleIdRelease")?.outcome)
+    assertEquals(SUCCESS, firstBuild.task(":app:sentryCollectSourcesRelease")?.outcome)
+    assertTrue(firstBuild.output) { "Configuration cache entry stored." in firstBuild.output }
+
+    val collectedFile =
+      File(
+        testProjectDir.root,
+        "app/build/intermediates/sentry/release/source-to-bundle/com/example/Generated.kt",
+      )
+    assertTrue(collectedFile.exists())
+    val collectedBuildConfig =
+      File(
+        testProjectDir.root,
+        "app/build/intermediates/sentry/release/source-to-bundle/com/example/BuildConfig.java",
+      )
+    assertFalse(collectedBuildConfig.exists())
+
+    val secondBuild = runner.build()
+    assertTrue(secondBuild.output) { "Reusing configuration cache." in secondBuild.output }
+    assertEquals(UP_TO_DATE, secondBuild.task(":app:generateReleaseKotlinSources")?.outcome)
+    assertEquals(UP_TO_DATE, secondBuild.task(":app:generateSentryBundleIdRelease")?.outcome)
+    assertEquals(UP_TO_DATE, secondBuild.task(":app:sentryCollectSourcesRelease")?.outcome)
   }
 }

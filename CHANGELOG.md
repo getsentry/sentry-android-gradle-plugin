@@ -4,13 +4,109 @@
 
 ### Fixes
 
+- Fix builds failing with `Task ':app:generateSentryBundleId<Variant>' uses this output of task '<generatorTask>' without declaring an explicit or implicit dependency` when `includeSourceContext = true` and plugins (such as Compose Multiplatform resources or SQLDelight) register generated Kotlin source directories ([#1540](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1540))
+  - `generateSentryBundleId` and `sentryCollectSources` now retain task dependencies from Kotlin and additional source providers as well as Java source providers.
+
+### Performance
+
+- Mark auto-install component metadata rules as `@CacheableRule` so Gradle caches their dependency resolution results across builds ([#1537](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1537))
+
+### Dependencies
+
+- Bump CLI from v3.8.2 to v3.8.4 ([#1532](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1532))
+  - [changelog](https://github.com/getsentry/sentry-cli/blob/master/CHANGELOG.md#384)
+  - [diff](https://github.com/getsentry/sentry-cli/compare/3.8.2...3.8.4)
+- Bump Android SDK from v8.68.0 to v8.69.1 ([#1542](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1542))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8691)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.68.0...8.69.1)
+
+## 6.29.0
+
+### Features
+
+- Add WebView tracing instrumentation, which connects the app's trace with web content in a `WebView` on every `loadUrl` call ([#1505](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1505))
+  - Enabled by default in the plugin; disable it via `sentry.tracingInstrumentation.webView.enabled = false`.
+  - Trace propagation stays inactive until you configure allowed hosts in the SDK with `options.webViewTracing.allowedHosts`.
+  - Requires Sentry Android SDK 8.67.0 or newer.
+
+### Fixes
+
+- Fix builds failing with `Circular dependency between the following tasks: :app:copyFlutterAssets<Variant>` and `:app:injectSentryDebugMetaPropertiesIntoAssets<Variant>` on Flutter 3.50.1 and newer ([#1534](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1534))
+  - On older Sentry plugin versions, be sure to apply the Sentry plugin after the Flutter plugin.
+
+### Dependencies
+
+- Bump ComposablePreviewScanner from v0.10.1 to v0.11.1 ([#1523](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1523), [#1533](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1533))
+  - [changelog](https://github.com/sergio-sastre/ComposablePreviewScanner/blob/master/CHANGELOG.md#0111)
+  - [diff](https://github.com/sergio-sastre/ComposablePreviewScanner/compare/0.10.1...0.11.1)
+- Bump Android SDK from v8.66.0 to v8.68.0 ([#1526](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1526), [#1536](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1536))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8680)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.66.0...8.68.0)
+
+## 6.28.0
+
+### Fixes
+
+- Instrument classes when Gradle reuses the configuration cache ([#1513](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1513))
+  - The resolved Sentry versions now reach the bytecode transform as a declared input instead of a build service mutated from `afterResolve`, which never ran on a build that reused the configuration cache. The versions also key the build cache, so an uninstrumented entry can no longer be served to later builds.
+- Fix auto-install using another project's Sentry version or enabled flag in multi-project builds ([#1352](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1352))
+  - All auto-install rules are now registered once a project's dependencies are known, so they run after component metadata rules declared in build scripts. Previously only the Spring rules were registered that late.
+
+### Dependencies
+
+- Bump Android SDK from v8.64.0 to v8.66.0 ([#1507](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1507), [#1511](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1511))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8660)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.66.0)
+- Bump ComposablePreviewScanner from v0.10.0 to v0.10.1 ([#1510](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1510))
+  - [changelog](https://github.com/sergio-sastre/ComposablePreviewScanner/blob/master/CHANGELOG.md#0101)
+  - [diff](https://github.com/sergio-sastre/ComposablePreviewScanner/compare/0.10.0...0.10.1)
+
+## 6.27.0
+
+### Features
+
+- Add experimental `sentry.snapshots.previews.testClassCount` option to split the generated Compose preview snapshot tests across several test classes, so that Gradle can run them in parallel forks ([#1496](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1496))
+
+### Dependencies
+
+- Bump Android SDK from v8.63.0 to v8.64.0 ([#1504](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1504))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8640)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.63.0...8.64.0)
+
+## 6.26.0
+
+### Dependencies
+
+- Bump ComposablePreviewScanner from v0.9.3 to v0.10.0 ([#1493](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1493))
+  - [changelog](https://github.com/sergio-sastre/ComposablePreviewScanner/blob/master/CHANGELOG.md#0100)
+  - [diff](https://github.com/sergio-sastre/ComposablePreviewScanner/compare/0.9.3...0.10.0)
+- Bump Android SDK from v8.62.0 to v8.63.0 ([#1495](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1495))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8630)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.62.0...8.63.0)
+
+## 6.25.0
+
+### Dependencies
+
+- Bump CLI from v3.8.0 to v3.8.2 ([#1476](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1476), [#1478](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1478))
+  - [changelog](https://github.com/getsentry/sentry-cli/blob/master/CHANGELOG.md#382)
+  - [diff](https://github.com/getsentry/sentry-cli/compare/3.8.0...3.8.2)
+- Bump Android SDK from v8.61.0 to v8.62.0 ([#1477](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1477), [#1482](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1482))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8620)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.61.0...8.62.0)
+
+## 6.24.0
+
+### Fixes
+
+- Fix `LimitExceededException: Too many operations` during instrumentation when ASM 9.11+ is on the build classpath ([#1473](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1473))
 - Fix capitalized boolean manifest metadata values such as `False` being ignored, which crashed apps on startup that disable auto-init with `io.sentry.auto-init="False"` ([#1460](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1460))
 
 ### Dependencies
 
-- Bump Android SDK from v8.58.0 to v8.60.0 ([#1461](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1461), [#1466](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1466))
-  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8600)
-  - [diff](https://github.com/getsentry/sentry-java/compare/8.58.0...8.60.0)
+- Bump Android SDK from v8.58.0 to v8.61.0 ([#1461](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1461), [#1466](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1466), [#1471](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1471))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8610)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.58.0...8.61.0)
 
 ## 6.23.0
 

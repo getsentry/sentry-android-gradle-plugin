@@ -1,22 +1,16 @@
 package io.sentry.android.gradle.autoinstall.okhttp
 
-import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.autoinstall.AbstractInstallStrategy
 import io.sentry.android.gradle.autoinstall.InstallStrategyRegistrar
+import io.sentry.android.gradle.autoinstall.withInstallRule
 import io.sentry.android.gradle.util.SemVer
 import javax.inject.Inject
+import org.gradle.api.artifacts.CacheableRule
 import org.gradle.api.artifacts.dsl.ComponentMetadataHandler
-import org.slf4j.Logger
 
-abstract class AndroidOkHttpInstallStrategy : AbstractInstallStrategy {
-
-  constructor(logger: Logger) : super() {
-    this.logger = logger
-  }
-
-  @Suppress("unused") // used by Gradle
-  @Inject // inject is needed to avoid Gradle error
-  constructor() : this(SentryPlugin.logger)
+@CacheableRule
+abstract class AndroidOkHttpInstallStrategy @Inject constructor(sentryVersion: String) :
+  AbstractInstallStrategy(sentryVersion) {
 
   override val sentryModuleId: String
     get() = SENTRY_ANDROID_OKHTTP_ID
@@ -37,8 +31,11 @@ abstract class AndroidOkHttpInstallStrategy : AbstractInstallStrategy {
 
     private val MIN_SUPPORTED_VERSION = SemVer(3, 13, 0)
 
-    override fun register(component: ComponentMetadataHandler) {
-      component.withModule("$OKHTTP_GROUP:$OKHTTP_ID", AndroidOkHttpInstallStrategy::class.java) {}
+    override fun register(component: ComponentMetadataHandler, sentryVersion: String) {
+      component.withInstallRule<AndroidOkHttpInstallStrategy>(
+        "$OKHTTP_GROUP:$OKHTTP_ID",
+        sentryVersion,
+      )
     }
   }
 }

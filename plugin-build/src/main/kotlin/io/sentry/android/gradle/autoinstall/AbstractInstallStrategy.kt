@@ -1,5 +1,6 @@
 package io.sentry.android.gradle.autoinstall
 
+import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.util.SemVer
 import io.sentry.android.gradle.util.debug
 import io.sentry.android.gradle.util.info
@@ -8,9 +9,9 @@ import org.gradle.api.artifacts.ComponentMetadataContext
 import org.gradle.api.artifacts.ComponentMetadataRule
 import org.slf4j.Logger
 
-abstract class AbstractInstallStrategy : ComponentMetadataRule {
+abstract class AbstractInstallStrategy(private val sentryVersion: String) : ComponentMetadataRule {
 
-  protected lateinit var logger: Logger
+  protected var logger: Logger = SentryPlugin.logger
 
   protected abstract val sentryModuleId: String
 
@@ -23,11 +24,6 @@ abstract class AbstractInstallStrategy : ComponentMetadataRule {
   protected open val maxSupportedSentryVersion: SemVer = SemVer(0, 0, 0)
 
   override fun execute(context: ComponentMetadataContext) {
-    val autoInstallState = AutoInstallState.getInstance()
-    if (!autoInstallState.enabled) {
-      logger.info { "$sentryModuleId won't be installed because autoInstallation is disabled" }
-      return
-    }
     minSupportedThirdPartyVersion?.let {
       parseVersion(context.details.id.version)?.let { thirdPartySemVersion ->
         if (thirdPartySemVersion < it) {
@@ -51,43 +47,33 @@ abstract class AbstractInstallStrategy : ComponentMetadataRule {
       } ?: return
     }
 
-    if (minSupportedSentryVersion.major > 0) {
-      try {
-        val sentrySemVersion = SemVer.parse(autoInstallState.sentryVersion)
-        if (sentrySemVersion < minSupportedSentryVersion) {
+    if (minSupportedSentryVersion.major > 0 || maxSupportedSentryVersion.major > 0) {
+      val sentrySemVersion =
+        try {
+          SemVer.parse(sentryVersion)
+        } catch (ex: IllegalArgumentException) {
           logger.warn {
-            "$sentryModuleId won't be installed because the current sentry version " +
-              "($sentrySemVersion) is lower than the minimum supported sentry version " +
-              "($minSupportedSentryVersion)"
+            "$sentryModuleId won't be installed because the provided " +
+              "sentry version(${sentryVersion}) could not be " +
+              "processed as a semantic version."
           }
           return
         }
-      } catch (ex: IllegalArgumentException) {
+
+      if (minSupportedSentryVersion.major > 0 && sentrySemVersion < minSupportedSentryVersion) {
         logger.warn {
-          "$sentryModuleId won't be installed because the provided " +
-            "sentry version(${autoInstallState.sentryVersion}) could not be " +
-            "processed as a semantic version."
+          "$sentryModuleId won't be installed because the current sentry version " +
+            "($sentrySemVersion) is lower than the minimum supported sentry version " +
+            "($minSupportedSentryVersion)"
         }
         return
       }
-    }
 
-    if (maxSupportedSentryVersion.major > 0) {
-      try {
-        val sentrySemVersion = SemVer.parse(autoInstallState.sentryVersion)
-        if (sentrySemVersion > maxSupportedSentryVersion) {
-          logger.debug {
-            "$sentryModuleId won't be installed because the current sentry version " +
-              "($sentrySemVersion) is higher than the maximum supported sentry version " +
-              "($maxSupportedSentryVersion)"
-          }
-          return
-        }
-      } catch (ex: IllegalArgumentException) {
-        logger.warn {
-          "$sentryModuleId won't be installed because the provided " +
-            "sentry version(${autoInstallState.sentryVersion}) could not be " +
-            "processed as a semantic version."
+      if (maxSupportedSentryVersion.major > 0 && sentrySemVersion > maxSupportedSentryVersion) {
+        logger.debug {
+          "$sentryModuleId won't be installed because the current sentry version " +
+            "($sentrySemVersion) is higher than the maximum supported sentry version " +
+            "($maxSupportedSentryVersion)"
         }
         return
       }
@@ -95,7 +81,6 @@ abstract class AbstractInstallStrategy : ComponentMetadataRule {
 
     context.details.allVariants { metadata ->
       metadata.withDependencies { dependencies ->
-        val sentryVersion = autoInstallState.sentryVersion
         dependencies.add("$SENTRY_GROUP:$sentryModuleId:$sentryVersion")
 
         logger.info { "$sentryModuleId was successfully installed with version: $sentryVersion" }

@@ -1,22 +1,16 @@
 package io.sentry.android.gradle.autoinstall.sqlite
 
-import io.sentry.android.gradle.SentryPlugin
 import io.sentry.android.gradle.autoinstall.AbstractInstallStrategy
 import io.sentry.android.gradle.autoinstall.InstallStrategyRegistrar
+import io.sentry.android.gradle.autoinstall.withInstallRule
 import io.sentry.android.gradle.util.SemVer
 import javax.inject.Inject
+import org.gradle.api.artifacts.CacheableRule
 import org.gradle.api.artifacts.dsl.ComponentMetadataHandler
-import org.slf4j.Logger
 
-abstract class SQLiteInstallStrategy : AbstractInstallStrategy {
-
-  constructor(logger: Logger) : super() {
-    this.logger = logger
-  }
-
-  @Suppress("unused") // used by Gradle
-  @Inject // inject is needed to avoid Gradle error
-  constructor() : this(SentryPlugin.logger)
+@CacheableRule
+abstract class SQLiteInstallStrategy @Inject constructor(sentryVersion: String) :
+  AbstractInstallStrategy(sentryVersion) {
 
   override val sentryModuleId: String
     get() = SENTRY_SQLITE_ID
@@ -34,8 +28,8 @@ abstract class SQLiteInstallStrategy : AbstractInstallStrategy {
 
     private val MIN_SUPPORTED_VERSION = SemVer(2, 0, 0)
 
-    override fun register(component: ComponentMetadataHandler) {
-      component.withModule("$SQLITE_GROUP:$SQLITE_ID", SQLiteInstallStrategy::class.java) {}
+    override fun register(component: ComponentMetadataHandler, sentryVersion: String) {
+      component.withInstallRule<SQLiteInstallStrategy>("$SQLITE_GROUP:$SQLITE_ID", sentryVersion)
     }
   }
 }

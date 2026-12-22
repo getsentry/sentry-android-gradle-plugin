@@ -71,6 +71,12 @@ open class TracingInstrumentationExtension @Inject constructor(objects: ObjectFa
   fun appStart(appStartExtensionAction: Action<AppStartExtension>) {
     appStartExtensionAction.execute(appStart)
   }
+
+  val webView: WebViewExtension = objects.newInstance(WebViewExtension::class.java)
+
+  fun webView(webViewExtensionAction: Action<WebViewExtension>) {
+    webViewExtensionAction.execute(webView)
+  }
 }
 
 enum class InstrumentationFeature(val integrationName: String) {

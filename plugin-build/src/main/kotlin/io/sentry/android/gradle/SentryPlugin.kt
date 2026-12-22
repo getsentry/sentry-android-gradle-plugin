@@ -5,6 +5,7 @@ import io.sentry.BuildConfig
 import io.sentry.android.gradle.autoinstall.installDependencies
 import io.sentry.android.gradle.extensions.SentryPluginExtension
 import io.sentry.android.gradle.util.AgpVersions
+import io.sentry.android.gradle.util.toSemVer
 import javax.inject.Inject
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -18,17 +19,6 @@ abstract class SentryPlugin
 constructor(private val buildEvents: BuildEventListenerRegistryInternal) : Plugin<Project> {
 
   override fun apply(project: Project) {
-    if (AgpVersions.CURRENT < AgpVersions.VERSION_7_4_0) {
-      throw StopExecutionException(
-        """
-                Using io.sentry.android.gradle:5+ with Android Gradle Plugin < 7.4 is not supported.
-                Either upgrade the AGP version to 7.4+, or use an earlier version of the Sentry
-                Android Gradle Plugin. For more information check our migration guide
-                https://docs.sentry.io/platforms/android/migration/#migrating-from-iosentrysentry-android-gradle-plugin-2x-to-iosentrysentry-android-gradle-plugin-300
-                """
-          .trimIndent()
-      )
-    }
     if (!project.plugins.hasPlugin("com.android.application")) {
       project.logger.warn(
         """
@@ -45,6 +35,17 @@ constructor(private val buildEvents: BuildEventListenerRegistryInternal) : Plugi
     project.pluginManager.withPlugin("com.android.application") {
       val androidComponentsExt =
         project.extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
+      if (androidComponentsExt.pluginVersion.toSemVer() < AgpVersions.VERSION_7_4_0) {
+        throw StopExecutionException(
+          """
+                  Using io.sentry.android.gradle:5+ with Android Gradle Plugin < 7.4 is not supported.
+                  Either upgrade the AGP version to 7.4+, or use an earlier version of the Sentry
+                  Android Gradle Plugin. For more information check our migration guide
+                  https://docs.sentry.io/platforms/android/migration/#migrating-from-iosentrysentry-android-gradle-plugin-2x-to-iosentrysentry-android-gradle-plugin-300
+                  """
+            .trimIndent()
+        )
+      }
       val cliExecutable = project.cliExecutableProvider()
 
       val extraProperties = project.extensions.getByName("ext") as ExtraPropertiesExtension
