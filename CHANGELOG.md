@@ -16,6 +16,9 @@
 - Bump CLI from v3.8.2 to v3.8.4 ([#1532](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1532))
   - [changelog](https://github.com/getsentry/sentry-cli/blob/master/CHANGELOG.md#384)
   - [diff](https://github.com/getsentry/sentry-cli/compare/3.8.2...3.8.4)
+- Bump Android SDK from v8.68.0 to v8.69.1 ([#1542](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1542))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8691)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.68.0...8.69.1)
 
 ## 6.29.0
 
