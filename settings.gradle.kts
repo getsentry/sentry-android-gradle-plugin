@@ -1,8 +1,20 @@
 pluginManagement {
   repositories {
+    google {
+      content {
+        includeGroupAndSubgroups("androidx")
+        includeGroupAndSubgroups("com.android")
+        includeGroupAndSubgroups("com.google")
+      }
+    }
+    // Maven Central answers shared CI IPs, such as Renovate's, with 429s, so every build here tries
+    // Google's mirror of it first. Plugin markers are excluded because the Plugin Portal serves
+    // different ones than Maven Central, and the verification metadata pins the Portal's.
+    maven(url = "https://maven-central.storage-download.googleapis.com/maven2") {
+      content { excludeModuleByRegex(".*", ".*\\.gradle\\.plugin") }
+    }
     gradlePluginPortal()
     mavenCentral()
-    google()
     maven {
       url = uri("https://storage.googleapis.com/r8-releases/raw")
       content { includeGroup("com.android.tools") }
@@ -34,8 +46,15 @@ develocity {
 
 dependencyResolutionManagement {
   repositories {
+    google {
+      content {
+        includeGroupAndSubgroups("androidx")
+        includeGroupAndSubgroups("com.android")
+        includeGroupAndSubgroups("com.google")
+      }
+    }
+    maven(url = "https://maven-central.storage-download.googleapis.com/maven2")
     mavenCentral()
-    google()
   }
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 }

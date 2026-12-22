@@ -4,6 +4,7 @@ plugins {
 }
 
 repositories {
+  maven(url = "https://maven-central.storage-download.googleapis.com/maven2")
   mavenCentral()
   exclusiveContent {
     forRepository { maven(url = "https://repo.gradle.org/gradle/libs-releases") }
