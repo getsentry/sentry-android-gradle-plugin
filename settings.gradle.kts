@@ -1,31 +1,9 @@
-pluginManagement {
-  repositories {
-    google {
-      content {
-        includeGroupAndSubgroups("androidx")
-        includeGroupAndSubgroups("com.android")
-        includeGroupAndSubgroups("com.google")
-      }
-    }
-    // Maven Central answers shared CI IPs, such as Renovate's, with 429s, so every build here tries
-    // Google's mirror of it first. Plugin markers are excluded because the Plugin Portal serves
-    // different ones than Maven Central, and the verification metadata pins the Portal's.
-    maven(url = "https://maven-central.storage-download.googleapis.com/maven2") {
-      content { excludeModuleByRegex(".*", ".*\\.gradle\\.plugin") }
-    }
-    gradlePluginPortal()
-    mavenCentral()
-    maven {
-      url = uri("https://storage.googleapis.com/r8-releases/raw")
-      content { includeGroup("com.android.tools") }
-    }
-  }
-}
-
 plugins {
   id("com.gradle.develocity") version "4.6.2"
   id("com.gradle.common-custom-user-data-gradle-plugin") version "2.8.0"
 }
+
+apply(from = "gradle/repositories.settings.gradle.kts")
 
 val isCI = System.getenv("CI") != null
 val gradleTOUAgree = "true" == providers.gradleProperty("gradleTOUAgree").orNull
@@ -44,20 +22,7 @@ develocity {
   }
 }
 
-dependencyResolutionManagement {
-  repositories {
-    google {
-      content {
-        includeGroupAndSubgroups("androidx")
-        includeGroupAndSubgroups("com.android")
-        includeGroupAndSubgroups("com.google")
-      }
-    }
-    maven(url = "https://maven-central.storage-download.googleapis.com/maven2")
-    mavenCentral()
-  }
-  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-}
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS) }
 
 rootProject.name = "sentry-android-gradle-plugin-composite-build"
 
