@@ -2,7 +2,7 @@ package io.sentry.android.gradle
 
 import com.android.build.api.variant.AndroidComponentsExtension
 import com.android.build.api.variant.Variant
-import com.reandroid.lib.apk.ApkModule
+import com.reandroid.apk.ApkModule
 import io.sentry.android.gradle.SentryTasksProvider.capitalized
 import io.sentry.android.gradle.sourcecontext.GenerateBundleIdTask.Companion.SENTRY_BUNDLE_ID_PROPERTY
 import io.sentry.android.gradle.testutil.forceEvaluate
@@ -139,8 +139,7 @@ internal fun retrieveMetaDataFromManifest(
 
   val metaDataValue =
     attribute.applicationElement
-      .listElements()
-      .filter { it.tag == "meta-data" }
+      .listElements("meta-data")
       .filter { it.searchAttributeByName("name").valueAsString == metaDataName }
       .map { it.searchAttributeByName("value").valueAsString }
       .first()
