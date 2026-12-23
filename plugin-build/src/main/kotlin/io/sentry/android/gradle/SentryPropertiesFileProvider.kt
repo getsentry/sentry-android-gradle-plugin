@@ -11,7 +11,16 @@ internal object SentryPropertiesFileProvider {
   private const val FILENAME = "sentry.properties"
 
   /**
-   * Find sentry.properties and returns the path to the file.
+   * Finds `sentry.properties` and returns the path to the first existing file.
+   *
+   * Candidate paths are checked from most specific to least specific, first under
+   * [Project.getProjectDir] and then under [Project.getRootDir]:
+   * 1. `src/<buildType>/<flavor>/sentry.properties`
+   * 2. `src/<flavor>/<buildType>/sentry.properties`
+   * 3. `src/<buildType>/sentry.properties`
+   * 4. `src/<flavor>/sentry.properties`
+   * 5. `src/<productFlavor>/sentry.properties` (for each individual flavor dimension)
+   * 6. `sentry.properties`
    *
    * @param project the given project
    * @param variant the given variant
@@ -29,8 +38,8 @@ internal object SentryPropertiesFileProvider {
     val possibleFiles = mutableListOf<String>()
     fun addCandidateFiles(baseDir: File) {
       if (flavorName.isNotBlank() && buildTypeName.isNotBlank()) {
-        possibleFiles.add("${baseDir}/src/${flavorName}/${buildTypeName}/$FILENAME")
         possibleFiles.add("${baseDir}/src/${buildTypeName}/${flavorName}/$FILENAME")
+        possibleFiles.add("${baseDir}/src/${flavorName}/${buildTypeName}/$FILENAME")
       }
       if (buildTypeName.isNotBlank()) {
         possibleFiles.add("${baseDir}/src/${buildTypeName}/$FILENAME")

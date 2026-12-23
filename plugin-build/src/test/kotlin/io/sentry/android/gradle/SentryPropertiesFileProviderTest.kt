@@ -1,5 +1,6 @@
 package io.sentry.android.gradle
 
+import com.google.common.truth.Truth.assertThat
 import io.sentry.android.gradle.SentryPropertiesFileProvider.getPropertiesFilePath
 import io.sentry.android.gradle.testutil.createTestAndroidProject
 import io.sentry.android.gradle.util.AgpVersions
@@ -230,7 +231,8 @@ class SentryPropertiesFileProviderTest(private val agpVersion: SemVer) {
 
     val variant = project.retrieveAndroidVariant("liteDebug")
 
-    assertEquals("flavorBuildType", File(getPropertiesFilePath(project, variant)!!).readText())
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText())
+      .isEqualTo("flavorBuildType")
   }
 
   @Test
@@ -245,7 +247,8 @@ class SentryPropertiesFileProviderTest(private val agpVersion: SemVer) {
 
     val variant = project.retrieveAndroidVariant("liteDebug")
 
-    assertEquals("buildTypeFlavor", File(getPropertiesFilePath(project, variant)!!).readText())
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText())
+      .isEqualTo("buildTypeFlavor")
   }
 
   @Test
@@ -261,7 +264,7 @@ class SentryPropertiesFileProviderTest(private val agpVersion: SemVer) {
 
     val variant = project.retrieveAndroidVariant("liteApi30Debug")
 
-    assertEquals("api30Flavor", File(getPropertiesFilePath(project, variant)!!).readText())
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText()).isEqualTo("api30Flavor")
   }
 
   @Test
@@ -285,7 +288,8 @@ class SentryPropertiesFileProviderTest(private val agpVersion: SemVer) {
 
     val variant = project.retrieveAndroidVariant("liteDebug")
 
-    assertEquals("rootFlavorBuildType", File(getPropertiesFilePath(project, variant)!!).readText())
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText())
+      .isEqualTo("rootFlavorBuildType")
   }
 
   @Test
@@ -305,7 +309,7 @@ class SentryPropertiesFileProviderTest(private val agpVersion: SemVer) {
 
     val variant = project.retrieveAndroidVariant("liteApi30Debug")
 
-    assertEquals("rootApi30", File(getPropertiesFilePath(project, variant)!!).readText())
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText()).isEqualTo("rootApi30")
   }
 
   private fun createTestFile(parent: File, path: String, content: String = "42") =

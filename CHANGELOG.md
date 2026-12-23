@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- Resolve variant-specific and flavor-specific `sentry.properties` files before broader `buildType` and project-root defaults ([#1553](https://github.com/getsentry/sentry-android-gradle-plugin/pull/1553))
+
 ## 6.30.0
 
 ### Fixes
