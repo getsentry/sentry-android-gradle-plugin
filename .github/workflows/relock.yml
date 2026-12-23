@@ -62,7 +62,7 @@ jobs:
           allowed='^(gradle/libs\.versions\.toml|plugin-build/gradle\.lockfile|plugin-build/gradle/verification-metadata\.xml|sentry-kotlin-compiler-plugin/gradle/verification-metadata\.xml)$'
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' > changed.txt
           if grep -vE "$allowed" changed.txt; then
-            echo "::warning::Not relocking: the files listed above are outside the allowlist. Run scripts/relock-plugin-build.sh and scripts/relock-compiler-plugin.sh locally and commit the result."
+            echo "::warning::Not relocking: the files listed above are outside the allowlist. Regenerate locally as described in CONTRIBUTING.md and commit the result."
             echo 'run=false' >> "$GITHUB_OUTPUT"
           else
             echo 'run=true' >> "$GITHUB_OUTPUT"
@@ -84,9 +84,11 @@ jobs:
 
       - name: Regenerate lockfile and verification metadata
         if: steps.guard.outputs.run == 'true'
+        # No --export-keys: the keyring is a trust store, so new keys are only ever added by hand.
         run: |
           scripts/relock-plugin-build.sh
-          scripts/relock-compiler-plugin.sh
+          ./gradlew -p sentry-kotlin-compiler-plugin resolveAll spotlessCheck \
+            --write-verification-metadata pgp,sha256
 
       - name: Push the result
         if: steps.guard.outputs.run == 'true'

@@ -51,12 +51,13 @@ scripts/relock-plugin-build.sh
 For the compiler plugin:
 
 ```bash
-scripts/relock-compiler-plugin.sh
+./gradlew -p sentry-kotlin-compiler-plugin resolveAll spotlessCheck \
+  --write-verification-metadata pgp,sha256 --export-keys
 ```
 
-`--export-keys` tidies a hand-appended key into Gradle's own layout. The relock scripts omit it
-because CI runs them unattended; run `./gradlew -p <build> --export-keys` yourself when a build's
-keyring needs it.
+`--export-keys` tidies a hand-appended key into Gradle's own layout. The relock script omits it
+because CI runs that one unattended; run `./gradlew -p plugin-build --export-keys` yourself when
+plugin-build's keyring needs it.
 
 Both commands are idempotent, and preserve the explanatory header comment along with every
 entry already in the file, including the narrowed trust scopes:
