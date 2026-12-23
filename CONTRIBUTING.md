@@ -17,8 +17,8 @@ artifact they resolve. They follow the same principles:
   `verification-keyring.keys` beside it. Trusting a publisher's key instead of an
   artifact's checksum means a version bump usually changes nothing in these files. That is
   the point: a diff here should be rare enough that it gets read. Checksums remain as the
-  fallback for the handful of artifacts nobody signs, mostly Gradle Plugin Portal marker
-  POMs, and those do change on every bump of the module in question.
+  fallback for the handful of artifacts nobody signs, and those do change on every bump of
+  the module in question.
 - **Keyrings are armored.** The text format diffs readably; the binary `.gpg` form does
   not, and a keyring nobody can review is not doing much.
 - **Keys are added by hand.** A key Gradle fetches on its own is a trust decision no human
