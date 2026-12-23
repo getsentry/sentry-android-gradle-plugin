@@ -50,8 +50,7 @@ Run from the repo root (the root build delegates into the included builds):
   - `plugin-build`: `scripts/relock-plugin-build.sh`. It also pins resolved versions in
     `plugin-build/gradle.lockfile` with STRICT-mode locking, so adding, removing, or bumping a
     dependency fails the build until both files are regenerated.
-  - `sentry-kotlin-compiler-plugin`:
-    `./gradlew -p sentry-kotlin-compiler-plugin resolveAll spotlessCheck --write-verification-metadata pgp,sha256 --export-keys`
+  - `sentry-kotlin-compiler-plugin`: `scripts/relock-compiler-plugin.sh`.
   Verification only applies when a build runs standalone (`-p <build>`), not via the root
   composite, which is why CI has dedicated `verify-plugin-build-dependencies` and
   `verify-compiler-plugin-dependencies` jobs. See [CONTRIBUTING.md](CONTRIBUTING.md).
