@@ -24,38 +24,27 @@ internal object SentryPropertiesFileProvider {
 
     val projDir = project.projectDir
     val rootDir = project.rootDir
+    val productFlavors = variant?.productFlavors.orEmpty()
 
-    // Local Project dirs
     val possibleFiles = mutableListOf<String>()
-    if (buildTypeName.isNotBlank()) {
-      possibleFiles.add("${projDir}/src/${buildTypeName}/$FILENAME")
-    }
-    if (flavorName.isNotBlank()) {
-      if (buildTypeName.isNotBlank()) {
-        possibleFiles.add("${projDir}/src/${buildTypeName}/$flavorName/$FILENAME")
-        possibleFiles.add("${projDir}/src/${flavorName}/${buildTypeName}/$FILENAME")
+    fun addCandidateFiles(baseDir: File) {
+      if (flavorName.isNotBlank() && buildTypeName.isNotBlank()) {
+        possibleFiles.add("${baseDir}/src/${flavorName}/${buildTypeName}/$FILENAME")
+        possibleFiles.add("${baseDir}/src/${buildTypeName}/${flavorName}/$FILENAME")
       }
-      possibleFiles.add("${projDir}/src/${flavorName}/$FILENAME")
-    }
-    possibleFiles.add("${projDir}/$FILENAME")
-
-    // Other flavors dirs
-    possibleFiles.addAll(
-      variant?.productFlavors?.map { "${projDir}/src/${it}/$FILENAME" } ?: emptyList()
-    )
-
-    // Root project dirs
-    if (buildTypeName.isNotBlank()) {
-      possibleFiles.add("${rootDir}/src/${buildTypeName}/$FILENAME")
-    }
-    if (flavorName.isNotBlank()) {
-      possibleFiles.add("${rootDir}/src/${flavorName}/$FILENAME")
       if (buildTypeName.isNotBlank()) {
-        possibleFiles.add("${rootDir}/src/${buildTypeName}/${flavorName}/$FILENAME")
-        possibleFiles.add("${rootDir}/src/${flavorName}/${buildTypeName}/$FILENAME")
+        possibleFiles.add("${baseDir}/src/${buildTypeName}/$FILENAME")
       }
+      if (flavorName.isNotBlank()) {
+        possibleFiles.add("${baseDir}/src/${flavorName}/$FILENAME")
+      }
+      possibleFiles.addAll(productFlavors.map { "${baseDir}/src/${it}/$FILENAME" })
+      possibleFiles.add("${baseDir}/$FILENAME")
     }
-    possibleFiles.add("${rootDir}/$FILENAME")
+
+    // Local project dirs, then root project dirs (most specific to least specific)
+    addCandidateFiles(projDir)
+    addCandidateFiles(rootDir)
 
     return possibleFiles
       .distinct()
