@@ -1,19 +1,9 @@
-pluginManagement {
-  repositories {
-    gradlePluginPortal()
-    mavenCentral()
-    google()
-    maven {
-      url = uri("https://storage.googleapis.com/r8-releases/raw")
-      content { includeGroup("com.android.tools") }
-    }
-  }
-}
-
 plugins {
   id("com.gradle.develocity") version "4.6.2"
   id("com.gradle.common-custom-user-data-gradle-plugin") version "2.8.0"
 }
+
+apply(from = "gradle/repositories.settings.gradle.kts")
 
 val isCI = System.getenv("CI") != null
 val gradleTOUAgree = "true" == providers.gradleProperty("gradleTOUAgree").orNull
@@ -32,13 +22,7 @@ develocity {
   }
 }
 
-dependencyResolutionManagement {
-  repositories {
-    mavenCentral()
-    google()
-  }
-  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-}
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS) }
 
 rootProject.name = "sentry-android-gradle-plugin-composite-build"
 
