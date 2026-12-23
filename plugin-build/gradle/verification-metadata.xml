@@ -40,6 +40,7 @@
          <trusted-key id="0D35D3F60078655126908E8AF3D1600878E85A3D" group="io.netty"/>
          <trusted-key id="0E225917414670F4442C250DFD533C07C264648F">
             <trusting group="androidx.core" name="core" version="1.19.1"/>
+            <trusting group="androidx.core" name="core" version="1.20.0"/>
             <trusting group="androidx.room" name="room-runtime-android" version="2.8.5"/>
             <trusting group="androidx.room3" name="room3-runtime-android" version="3.0.1"/>
             <trusting group="androidx.room3" name="room3-runtime-android" version="3.0.2"/>
