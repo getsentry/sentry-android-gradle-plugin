@@ -1,5 +1,6 @@
 package io.sentry.android.gradle
 
+import com.google.common.truth.Truth.assertThat
 import io.sentry.android.gradle.SentryPropertiesFileProvider.getPropertiesFilePath
 import io.sentry.android.gradle.testutil.createTestAndroidProject
 import io.sentry.android.gradle.util.AgpVersions
@@ -218,11 +219,104 @@ class SentryPropertiesFileProviderTest(private val agpVersion: SemVer) {
     assertEquals("42", File(getPropertiesFilePath(project, variant)!!).readText())
   }
 
-  private fun createTestFile(parent: File, path: String) =
+  @Test
+  fun `getPropertiesFilePath prefers flavor-buildType over buildType`() {
+    val (project, _) =
+      createTestAndroidProject(forceEvaluate = agpVersion < AgpVersions.VERSION_7_4_0) {
+        flavorDimensions("version")
+        productFlavors.create("lite")
+      }
+    createTestFile(project.projectDir, "src/debug/sentry.properties", "buildType")
+    createTestFile(project.projectDir, "src/lite/debug/sentry.properties", "flavorBuildType")
+
+    val variant = project.retrieveAndroidVariant("liteDebug")
+
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText())
+      .isEqualTo("flavorBuildType")
+  }
+
+  @Test
+  fun `getPropertiesFilePath prefers buildType-flavor over buildType`() {
+    val (project, _) =
+      createTestAndroidProject(forceEvaluate = agpVersion < AgpVersions.VERSION_7_4_0) {
+        flavorDimensions("version")
+        productFlavors.create("lite")
+      }
+    createTestFile(project.projectDir, "src/debug/sentry.properties", "buildType")
+    createTestFile(project.projectDir, "src/debug/lite/sentry.properties", "buildTypeFlavor")
+
+    val variant = project.retrieveAndroidVariant("liteDebug")
+
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText())
+      .isEqualTo("buildTypeFlavor")
+  }
+
+  @Test
+  fun `getPropertiesFilePath prefers productFlavor over project root`() {
+    val (project, _) =
+      createTestAndroidProject(forceEvaluate = agpVersion < AgpVersions.VERSION_7_4_0) {
+        flavorDimensions("version", "api")
+        productFlavors.create("lite") { it.dimension("version") }
+        productFlavors.create("api30") { it.dimension("api") }
+      }
+    createTestFile(project.projectDir, "sentry.properties", "projectRoot")
+    createTestFile(project.projectDir, "src/api30/sentry.properties", "api30Flavor")
+
+    val variant = project.retrieveAndroidVariant("liteApi30Debug")
+
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText()).isEqualTo("api30Flavor")
+  }
+
+  @Test
+  fun `getPropertiesFilePath prefers root flavor-buildType over root buildType and flavor`() {
+    val rootProject = ProjectBuilder.builder().build()
+    val (project, _) =
+      createTestAndroidProject(
+        parent = rootProject,
+        forceEvaluate = agpVersion < AgpVersions.VERSION_7_4_0,
+      ) {
+        flavorDimensions("version")
+        productFlavors.create("lite")
+      }
+    createTestFile(rootProject.projectDir, "src/debug/sentry.properties", "rootBuildType")
+    createTestFile(rootProject.projectDir, "src/lite/sentry.properties", "rootFlavor")
+    createTestFile(
+      rootProject.projectDir,
+      "src/lite/debug/sentry.properties",
+      "rootFlavorBuildType",
+    )
+
+    val variant = project.retrieveAndroidVariant("liteDebug")
+
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText())
+      .isEqualTo("rootFlavorBuildType")
+  }
+
+  @Test
+  fun `getPropertiesFilePath prefers root productFlavor over root project file`() {
+    val rootProject = ProjectBuilder.builder().build()
+    val (project, _) =
+      createTestAndroidProject(
+        parent = rootProject,
+        forceEvaluate = agpVersion < AgpVersions.VERSION_7_4_0,
+      ) {
+        flavorDimensions("version", "api")
+        productFlavors.create("lite") { it.dimension("version") }
+        productFlavors.create("api30") { it.dimension("api") }
+      }
+    createTestFile(rootProject.projectDir, "sentry.properties", "rootDefault")
+    createTestFile(rootProject.projectDir, "src/api30/sentry.properties", "rootApi30")
+
+    val variant = project.retrieveAndroidVariant("liteApi30Debug")
+
+    assertThat(File(getPropertiesFilePath(project, variant)!!).readText()).isEqualTo("rootApi30")
+  }
+
+  private fun createTestFile(parent: File, path: String, content: String = "42") =
     File(parent, path).apply {
       parentFile.mkdirs()
       createNewFile()
-      writeText("42")
+      writeText(content)
     }
 
   companion object {
