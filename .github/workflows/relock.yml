@@ -1,10 +1,11 @@
-name: Relock plugin-build
+name: Relock dependencies
 
 # Renovate resolves ./gradlew by walking up from the package file it edited, so its lock refresh
 # always runs against the root build. Every lockfile and verification metadata entry we have lives
-# in plugin-build, which is a separate build the root `dependencies` task cannot reach, so Renovate
-# opens its PRs with those files untouched and STRICT-mode locking then rejects the new version in
-# pre-merge. Regenerate them here and push the result back onto the PR branch.
+# in plugin-build and sentry-kotlin-compiler-plugin, which are separate builds the root
+# `dependencies` task cannot reach, so Renovate opens its PRs with those files untouched and
+# pre-merge then rejects the new version. Regenerate them here and push the result back onto the
+# PR branch.
 #
 # This job builds a tree it did not write, so it treats that tree as untrusted: it runs Gradle only
 # when the PR edits nothing but version-carrying files, and the deploy key is loaded in the push
@@ -14,13 +15,14 @@ name: Relock plugin-build
 on:
   pull_request:
     paths:
-      # Everything that feeds plugin-build's dependency graph. buildSrc is in the list because
+      # Everything that feeds either build's dependency graph. buildSrc is in the list because
       # plugin-build/buildSrc compiles ../../buildSrc/src/main/java, where the AGP and Kotlin
       # versions are declared.
       - 'gradle/libs.versions.toml'
       - 'buildSrc/**'
       - 'plugin-build/**'
-      - '.github/workflows/relock-plugin-build.yml'
+      - 'sentry-kotlin-compiler-plugin/**'
+      - '.github/workflows/relock.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,7 +34,7 @@ permissions:
 
 jobs:
   relock:
-    name: Relock plugin-build
+    name: Relock dependencies
     # Only Renovate's PRs, and only from branches in this repository — a fork has no access to the
     # deploy key, and pushing to someone else's branch uninvited is not the point of this job.
     if: >-
@@ -56,11 +58,11 @@ jobs:
           # Gradle executes the build logic of whatever tree it is pointed at: buildSrc, settings and
           # build scripts, the wrapper, and the relock script itself. Renovate only ever rewrites
           # version strings, so anything else in the diff means relocking would run code nobody has
-          # reviewed. The two generated files are allowed because our own push re-triggers this job.
-          allowed='^(gradle/libs\.versions\.toml|plugin-build/gradle\.lockfile|plugin-build/gradle/verification-metadata\.xml)$'
+          # reviewed. The generated files are allowed because our own push re-triggers this job.
+          allowed='^(gradle/libs\.versions\.toml|plugin-build/gradle\.lockfile|plugin-build/gradle/verification-metadata\.xml|sentry-kotlin-compiler-plugin/gradle/verification-metadata\.xml)$'
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' > changed.txt
           if grep -vE "$allowed" changed.txt; then
-            echo "::warning::Not relocking: the files listed above are outside the allowlist. Run scripts/relock-plugin-build.sh locally and commit the result."
+            echo "::warning::Not relocking: the files listed above are outside the allowlist. Regenerate locally as described in CONTRIBUTING.md and commit the result."
             echo 'run=false' >> "$GITHUB_OUTPUT"
           else
             echo 'run=true' >> "$GITHUB_OUTPUT"
@@ -82,12 +84,20 @@ jobs:
 
       - name: Regenerate lockfile and verification metadata
         if: steps.guard.outputs.run == 'true'
-        run: scripts/relock-plugin-build.sh
+        # No --export-keys: the keyring is a trust store, so new keys are only ever added by hand.
+        run: |
+          scripts/relock-plugin-build.sh
+          ./gradlew -p sentry-kotlin-compiler-plugin resolveAll spotlessCheck \
+            --write-verification-metadata pgp,sha256
 
       - name: Push the result
         if: steps.guard.outputs.run == 'true'
         run: |
-          generated=(plugin-build/gradle.lockfile plugin-build/gradle/verification-metadata.xml)
+          generated=(
+            plugin-build/gradle.lockfile
+            plugin-build/gradle/verification-metadata.xml
+            sentry-kotlin-compiler-plugin/gradle/verification-metadata.xml
+          )
           if git diff --quiet -- "${generated[@]}"; then
             echo "Lockfile and verification metadata are already up to date."
             exit 0
@@ -97,7 +107,7 @@ jobs:
           # deploy key we push with, not the author.
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m 'build(deps): Regenerate plugin-build lockfile and verification metadata' \
+              commit -m 'build(deps): Regenerate dependency lockfile and verification metadata' \
               -- "${generated[@]}"
           # Only now, with Gradle finished, does the key reach the runner. Pushed over SSH rather
           # than with GITHUB_TOKEN, whose commits would not re-trigger the checks that are failing
