@@ -10,11 +10,9 @@ pluginManagement {
       }
     }
     // Maven Central answers shared CI IPs, such as Renovate's, with 429s, so try Google's mirror of
-    // it first. Plugin markers are excluded because the Plugin Portal serves different ones than
-    // Maven Central, and the verification metadata pins the Portal's.
-    maven(url = "https://maven-central.storage-download.googleapis.com/maven2") {
-      content { excludeModuleByRegex(".*", ".*\\.gradle\\.plugin") }
-    }
+    // it first. That includes plugin markers, because the Plugin Portal redirects to Maven Central
+    // for the ones it doesn't host.
+    maven(url = "https://maven-central.storage-download.googleapis.com/maven2")
     gradlePluginPortal()
     maven(url = "https://storage.googleapis.com/r8-releases/raw") {
       content { includeGroup("com.android.tools") }
